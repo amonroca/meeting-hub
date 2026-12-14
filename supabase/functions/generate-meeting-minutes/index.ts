@@ -1,6 +1,7 @@
 /// <reference path="./types.d.ts" />
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { authenticate } from '../_shared/auth.ts'
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -693,13 +694,17 @@ Deno.serve(async (request: Request) => {
 
     let payload: GenerateMinutesPayload
 
-    try {
-        payload = await request.json()
-    } catch {
+    const rawBody = await request.json().catch(() => null)
+    const auth = await authenticate(request, rawBody?.organizationId)
+    if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status)
+    if (!rawBody || typeof rawBody !== 'object') {
         return jsonResponse({ error: 'Body inválido. Envie um JSON válido.' }, 400)
     }
+    payload = rawBody
 
-    const { googleEventId, title, meetingType, meetingAt, transcript, organizationId, attendees = [] } = payload
+    const { googleEventId, title, meetingType, meetingAt, transcript, organizationId: _bodyOrganizationId, attendees = [] } = payload
+    // A organização vem sempre do usuário autenticado, nunca do corpo
+    const organizationId = auth.organizationId
 
     if (!googleEventId || !title || !meetingType || !meetingAt || !transcript || !organizationId) {
         return jsonResponse(

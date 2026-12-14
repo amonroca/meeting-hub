@@ -1,3 +1,5 @@
+import { authenticate } from '../_shared/auth.ts'
+
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -16,6 +18,9 @@ const SPEECH_API_VERSION = '2024-11-15'
 
 Deno.serve(async (request: Request) => {
     if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+
+    const auth = await authenticate(request)
+    if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status)
 
     const speechKey = Deno.env.get('AZURE_SPEECH_KEY')
     const speechEndpoint = Deno.env.get('AZURE_SPEECH_ENDPOINT')

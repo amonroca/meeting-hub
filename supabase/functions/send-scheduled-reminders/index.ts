@@ -1,6 +1,7 @@
 /// <reference path="./types.d.ts" />
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { checkSharedSecret } from '../_shared/auth.ts'
 
 /**
  * send-scheduled-reminders
@@ -110,6 +111,11 @@ function nextHourRange(): { start: Date; end: Date } {
 }
 
 Deno.serve(async (request: Request) => {
+    // Disparada por pg_cron (sem usuário): exige segredo compartilhado
+    if (!checkSharedSecret(request.headers.get('x-cron-secret'), Deno.env.get('CRON_SECRET'))) {
+        return jsonResponse({ error: 'Não autorizado.' }, 401)
+    }
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 

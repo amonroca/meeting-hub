@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { authenticate } from '../_shared/auth.ts'
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -33,13 +34,17 @@ Deno.serve(async (request: Request) => {
         desc?: string
         idList?: string
     }
-    try {
-        payload = await request.json()
-    } catch {
+    const rawBody = await request.json().catch(() => null)
+    const auth = await authenticate(request, rawBody?.organizationId)
+    if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status)
+    if (!rawBody || typeof rawBody !== 'object') {
         return jsonResponse({ error: 'Body inválido.' }, 400)
     }
+    payload = rawBody
 
-    const { organizationId, cardId, minuteId, name, responsible, desc, idList } = payload
+    const { organizationId: _bodyOrganizationId, cardId, minuteId, name, responsible, desc, idList } = payload
+    // A organização vem sempre do usuário autenticado, nunca do corpo
+    const organizationId = auth.organizationId
     if (!organizationId || !cardId) {
         return jsonResponse({ error: 'organizationId e cardId são obrigatórios.' }, 400)
     }

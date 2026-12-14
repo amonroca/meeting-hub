@@ -1,6 +1,7 @@
 /// <reference path="./types.d.ts" />
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { authenticate } from '../_shared/auth.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -258,6 +259,9 @@ Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
+
+  const auth = await authenticate(request)
+  if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status)
 
   try {
     const payload = await request.json().catch(() => ({}))
