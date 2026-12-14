@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { authenticate } from '../_shared/auth.ts'
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -57,6 +58,9 @@ function formatTranscriptWithDiarization(phrases: RecognizedPhrase[]): string {
 
 Deno.serve(async (request: Request) => {
     if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+
+    const auth = await authenticate(request)
+    if (!auth.ok) return jsonResponse({ error: auth.error }, auth.status)
 
     const speechKey = Deno.env.get('AZURE_SPEECH_KEY')
     const supabaseUrl = Deno.env.get('SUPABASE_URL')

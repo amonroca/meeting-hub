@@ -1,35 +1,37 @@
 [functions.google-calendar-events]
-verify_jwt = false
+verify_jwt = true
 
 [functions.generate-meeting-minutes]
-verify_jwt = false
+verify_jwt = true
 
 [functions.transcribe-audio]
-verify_jwt = false
+verify_jwt = true
 
 [functions.transcribe-audio-status]
-verify_jwt = false
+verify_jwt = true
 
 [functions.get-trello-board-lists]
-verify_jwt = false
+verify_jwt = true
 
 [functions.get-trello-tasks]
-verify_jwt = false
+verify_jwt = true
 
 [functions.update-trello-card]
-verify_jwt = false
+verify_jwt = true
 
 [functions.delete-trello-card]
-verify_jwt = false
+verify_jwt = true
 
 [functions.send-task-notification]
-verify_jwt = false
+verify_jwt = true
 
 [functions.send-telegram-reminders]
-verify_jwt = false
+verify_jwt = true
 
+# Chamada pelo pg_cron, sem usuário/JWT: protegida pelo header x-cron-secret (secret CRON_SECRET).
 [functions.send-scheduled-reminders]
 verify_jwt = false
 
+# O Telegram não envia JWT: protegida pelo header X-Telegram-Bot-Api-Secret-Token (secret TELEGRAM_WEBHOOK_SECRET).
 [functions.telegram-webhook]
 verify_jwt = false

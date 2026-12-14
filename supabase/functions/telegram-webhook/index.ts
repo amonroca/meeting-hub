@@ -1,6 +1,7 @@
 /// <reference path="./types.d.ts" />
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { checkSharedSecret } from '../_shared/auth.ts'
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -91,6 +92,17 @@ function isInterview(title = '', description = ''): boolean {
 
 Deno.serve(async (request: Request) => {
     if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+
+    // O Telegram não envia JWT; a origem é validada pelo secret_token registrado no setWebhook
+    if (!checkSharedSecret(
+        request.headers.get('X-Telegram-Bot-Api-Secret-Token'),
+        Deno.env.get('TELEGRAM_WEBHOOK_SECRET'),
+    )) {
+        return new Response(JSON.stringify({ error: 'Não autorizado.' }), {
+            status: 401,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        })
+    }
 
     const botToken = Deno.env.get('TELEGRAM_BOT_TOKEN')
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -571,6 +583,7 @@ Informe este código ao secretário da estaca para que ele possa cadastrá-lo e 
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${supabaseServiceKey}`,
                     'apikey': supabaseServiceKey,
+                    'X-Telegram-Bot-Api-Secret-Token': Deno.env.get('TELEGRAM_WEBHOOK_SECRET') ?? '',
                 },
                 body: JSON.stringify(fakeUpdate),
             })
