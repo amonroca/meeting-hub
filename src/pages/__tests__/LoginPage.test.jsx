@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 vi.mock('../../hooks/useAuth', () => ({
     useAuth: vi.fn(),
@@ -70,5 +70,22 @@ describe('LoginPage', () => {
     it('exibe link para cadastro', () => {
         renderLogin()
         expect(screen.getByRole('link', { name: /criar conta/i })).toBeInTheDocument()
+    })
+
+    it('mantém o convite entre cadastro e login e retorna a ele após entrar', async () => {
+        mockLogin.mockResolvedValue({})
+        render(
+            <MemoryRouter initialEntries={['/login?invite=token-123']}>
+                <Routes>
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/invite/:token" element={<div>Convite retornado</div>} />
+                </Routes>
+            </MemoryRouter>
+        )
+        expect(screen.getByRole('link', { name: /criar conta/i })).toHaveAttribute('href', '/register?invite=token-123')
+        await userEvent.type(screen.getByLabelText(/email/i), 'test@test.com')
+        await userEvent.type(screen.getByLabelText(/senha/i), 'senha123')
+        await userEvent.click(screen.getByRole('button', { name: /entrar/i }))
+        expect(await screen.findByText('Convite retornado')).toBeInTheDocument()
     })
 })

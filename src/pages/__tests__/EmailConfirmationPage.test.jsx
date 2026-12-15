@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { act, render, screen } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 vi.mock('../../hooks/useAuth', () => ({
     useAuth: vi.fn(),
@@ -42,5 +42,19 @@ describe('EmailConfirmationPage', () => {
     it('não trava durante loading', () => {
         useAuth.mockReturnValue({ isAuthenticated: false, loading: true })
         renderPage() // não deve lançar erro
+    })
+
+    it('retorna ao convite após confirmação em outra aba', () => {
+        useAuth.mockReturnValue({ isAuthenticated: true, loading: false })
+        render(
+            <MemoryRouter initialEntries={['/email-confirmation?invite=token-123']}>
+                <Routes>
+                    <Route path="/email-confirmation" element={<EmailConfirmationPage />} />
+                    <Route path="/invite/:token" element={<div>Convite retornado</div>} />
+                </Routes>
+            </MemoryRouter>
+        )
+        act(() => { vi.advanceTimersByTime(10000) })
+        expect(screen.getByText('Convite retornado')).toBeInTheDocument()
     })
 })

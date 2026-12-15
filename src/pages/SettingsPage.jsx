@@ -4,6 +4,7 @@ import { isGoogleCalendarConfigured } from '../services/googleCalendar'
 import { getOrganizationSettings, saveOrganizationSettings } from '../services/organizationSettings'
 import { generateTelegramLinkToken, getTelegramStatus, unlinkTelegram, listTelegramContacts, addTelegramContact, removeTelegramContact, listOrgUsers, updateUserNotificationTypes } from '../services/telegram'
 import { listMeetingTypeOptions } from '../services/meetingMinutes'
+import { createInvite, listPendingInvites, removeMember, revokeInvite } from '../services/organizationInvites'
 
 const TABS = [
   { id: 'perfil', label: 'Perfil', adminOnly: false },
@@ -98,6 +99,20 @@ export default function SettingsPage() {
   const [orgUsers, setOrgUsers] = useState([])
   const [orgUsersLoading, setOrgUsersLoading] = useState(false)
   const [savingUserId, setSavingUserId] = useState(null)
+  const [invites, setInvites] = useState([])
+  const [invitesLoading, setInvitesLoading] = useState(false)
+  const [inviteEmail, setInviteEmail] = useState('')
+  const [inviteRole, setInviteRole] = useState('user')
+  const [inviteExpiryDays, setInviteExpiryDays] = useState(7)
+  const [inviteLink, setInviteLink] = useState('')
+  const [inviteLinkId, setInviteLinkId] = useState(null)
+  const [usersBusy, setUsersBusy] = useState(false)
+  const [usersMessage, setUsersMessage] = useState({ type: '', text: '' })
+
+  useEffect(() => {
+    setInviteLink('')
+    setInviteLinkId(null)
+  }, [user?.id, user?.organizationId, activeTab])
 
   useEffect(() => {
     listMeetingTypeOptions().then(setMeetingTypeOptions)
@@ -126,12 +141,86 @@ export default function SettingsPage() {
   // Carrega usuários internos ao entrar na aba
   useEffect(() => {
     if (!isAdmin || !user?.organizationId || activeTab !== 'usuarios') return
+    let active = true
     setOrgUsersLoading(true)
+    setInvitesLoading(true)
+    setUsersMessage({ type: '', text: '' })
     listOrgUsers(user.organizationId)
-      .then(setOrgUsers)
-      .catch(() => { })
-      .finally(() => setOrgUsersLoading(false))
+      .then((users) => { if (active) setOrgUsers(users) })
+      .catch((err) => { if (active) setUsersMessage({ type: 'error', text: err.message || 'Falha ao carregar usuários.' }) })
+      .finally(() => { if (active) setOrgUsersLoading(false) })
+    listPendingInvites(user.organizationId)
+      .then((items) => { if (active) setInvites(items) })
+      .catch((err) => { if (active) setUsersMessage({ type: 'error', text: err.message || 'Falha ao carregar convites.' }) })
+      .finally(() => { if (active) setInvitesLoading(false) })
+    return () => { active = false }
   }, [isAdmin, user?.organizationId, activeTab])
+
+  async function handleCreateInvite(e) {
+    e.preventDefault()
+    setUsersBusy(true)
+    setUsersMessage({ type: '', text: '' })
+    setInviteLink('')
+    setInviteLinkId(null)
+    try {
+      const invite = await createInvite(inviteEmail.trim(), inviteRole, Number(inviteExpiryDays))
+      setInvites((prev) => [
+        { id: invite.id, email: invite.email, role: invite.role, expires_at: invite.expires_at },
+        ...prev.filter((item) => item.email.trim().toLowerCase() !== invite.email.trim().toLowerCase()),
+      ])
+      setInviteLink(`${window.location.origin}/invite/${encodeURIComponent(invite.token)}`)
+      setInviteLinkId(invite.id)
+      setInviteEmail('')
+      setUsersMessage({ type: 'success', text: 'Convite criado. Copie o link agora; ele não será exibido novamente.' })
+    } catch (err) {
+      setUsersMessage({ type: 'error', text: err.message || 'Falha ao criar convite.' })
+    } finally {
+      setUsersBusy(false)
+    }
+  }
+
+  async function handleCopyInvite() {
+    try {
+      await navigator.clipboard.writeText(inviteLink)
+      setUsersMessage({ type: 'success', text: 'Link do convite copiado.' })
+    } catch {
+      setUsersMessage({ type: 'error', text: 'Não foi possível copiar. Selecione e copie o link manualmente.' })
+    }
+  }
+
+  async function handleRevokeInvite(invite) {
+    if (!window.confirm(`Revogar o convite para ${invite.email}?`)) return
+    setUsersBusy(true)
+    setUsersMessage({ type: '', text: '' })
+    try {
+      await revokeInvite(invite.id)
+      setInvites((prev) => prev.filter((item) => item.id !== invite.id))
+      if (inviteLinkId === invite.id) {
+        setInviteLink('')
+        setInviteLinkId(null)
+      }
+      setUsersMessage({ type: 'success', text: 'Convite revogado.' })
+    } catch (err) {
+      setUsersMessage({ type: 'error', text: err.message || 'Falha ao revogar convite.' })
+    } finally {
+      setUsersBusy(false)
+    }
+  }
+
+  async function handleRemoveMember(member) {
+    if (!window.confirm(`Remover ${member.full_name || member.email} da organização?`)) return
+    setUsersBusy(true)
+    setUsersMessage({ type: '', text: '' })
+    try {
+      await removeMember(member.id)
+      setOrgUsers((prev) => prev.filter((item) => item.id !== member.id))
+      setUsersMessage({ type: 'success', text: 'Usuário removido.' })
+    } catch (err) {
+      setUsersMessage({ type: 'error', text: err.message || 'Falha ao remover usuário.' })
+    } finally {
+      setUsersBusy(false)
+    }
+  }
 
   async function handleToggleUserMeetingType(userId, currentTypes, typeValue) {
     const next = currentTypes.includes(typeValue)
@@ -668,6 +757,51 @@ export default function SettingsPage() {
             </p>
           </div>
 
+          {usersMessage.text && (
+            <p role={usersMessage.type === 'error' ? 'alert' : 'status'} className={`mb-4 text-sm ${usersMessage.type === 'error' ? 'text-red-700' : 'text-green-700'}`}>
+              {usersMessage.text}
+            </p>
+          )}
+          <form onSubmit={handleCreateInvite} className="mb-4 flex flex-wrap items-end gap-3">
+            <label className="text-sm font-medium text-slate-700">
+              Email do convite
+              <input type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Papel
+              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} className="mt-1 block rounded-lg border border-slate-300 px-3 py-2">
+                <option value="user">Usuário</option>
+                <option value="admin">Administrador</option>
+              </select>
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Validade (dias)
+              <input type="number" min="1" max="365" step="1" required value={inviteExpiryDays} onChange={(e) => setInviteExpiryDays(e.target.value)} className="mt-1 block w-28 rounded-lg border border-slate-300 px-3 py-2" />
+            </label>
+            <button type="submit" disabled={usersBusy || invitesLoading || !user?.organizationId} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Criar convite</button>
+          </form>
+          {inviteLink && (
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-slate-700" htmlFor="invite-link">Link do convite (exibido apenas agora)</label>
+              <input id="invite-link" readOnly value={inviteLink} onFocus={(e) => e.target.select()} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+              <button type="button" onClick={handleCopyInvite} className="mt-2 text-sm font-semibold text-blue-700">Copiar link</button>
+            </div>
+          )}
+          <h3 className="mb-2 text-base font-semibold text-slate-900">Convites pendentes</h3>
+          {invitesLoading ? <p className="mb-4 text-sm text-slate-400">Carregando convites…</p> : invites.length === 0 ? (
+            <p className="mb-4 text-sm text-slate-400">Nenhum convite pendente.</p>
+          ) : (
+            <ul className="mb-4 space-y-2">
+              {invites.map((invite) => (
+                <li key={invite.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+                  <span>{invite.email}</span>
+                  <span className="text-slate-500">{invite.role === 'admin' ? 'Administrador' : 'Usuário'} · Expira em {new Date(invite.expires_at).toLocaleDateString('pt-BR')}</span>
+                  <button type="button" disabled={usersBusy} onClick={() => handleRevokeInvite(invite)} aria-label={`Revogar convite para ${invite.email}`} className="ml-auto font-semibold text-red-700 disabled:opacity-50">Revogar</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3 className="mb-2 text-base font-semibold text-slate-900">Membros</h3>
           {orgUsersLoading ? (
             <p className="py-6 text-center text-sm text-slate-400">Carregando…</p>
           ) : orgUsers.length === 0 ? (
@@ -682,10 +816,14 @@ export default function SettingsPage() {
                     <div className="flex items-center gap-2 mb-2">
                       <span className="font-medium text-slate-900">{u.full_name}</span>
                       <span className="text-xs text-slate-400">{u.email}</span>
+                      <span className="text-xs text-slate-500">{u.role === 'admin' ? 'Administrador' : 'Usuário'}</span>
                       {u.telegram_chat_id ? (
                         <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">✓ Telegram</span>
                       ) : (
                         <span className="shrink-0 rounded-full bg-slate-200 px-2 py-0.5 text-xs text-slate-500">Sem Telegram</span>
+                      )}
+                      {u.id !== user?.id && (
+                        <button type="button" disabled={usersBusy} onClick={() => handleRemoveMember(u)} aria-label={`Remover ${u.full_name || u.email}`} className="ml-auto text-xs font-semibold text-red-700 disabled:opacity-50">Remover</button>
                       )}
                     </div>
                     <div className="flex flex-wrap gap-2">

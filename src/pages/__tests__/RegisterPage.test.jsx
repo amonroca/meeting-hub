@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 vi.mock('../../hooks/useAuth', () => ({
     useAuth: vi.fn(),
@@ -99,5 +99,29 @@ describe('RegisterPage', () => {
     it('exibe link para login', () => {
         renderRegister()
         expect(screen.getByRole('link', { name: /voltar para o login/i })).toBeInTheDocument()
+    })
+
+    it('envia convite no cadastro e preserva na confirmação pendente', async () => {
+        mockRegister.mockResolvedValue({ session: null })
+        function Confirmation() {
+            return <div>Confirmação {useLocation().search}</div>
+        }
+        render(
+            <MemoryRouter initialEntries={['/register?invite=token-123']}>
+                <Routes>
+                    <Route path="/register" element={<RegisterPage />} />
+                    <Route path="/email-confirmation" element={<Confirmation />} />
+                </Routes>
+            </MemoryRouter>
+        )
+        expect(screen.getByRole('link', { name: /voltar para o login/i })).toHaveAttribute('href', '/login?invite=token-123')
+        await userEvent.type(screen.getByLabelText(/nome/i), 'João')
+        await userEvent.type(screen.getByLabelText(/email/i), 'joao@test.com')
+        const [senha, confirmar] = screen.getAllByLabelText(/senha/i)
+        await userEvent.type(senha, 'senha123')
+        await userEvent.type(confirmar, 'senha123')
+        await userEvent.click(screen.getByRole('button', { name: /criar conta/i }))
+        expect(await screen.findByText('Confirmação ?invite=token-123')).toBeInTheDocument()
+        expect(mockRegister).toHaveBeenCalledWith('João', 'joao@test.com', 'senha123', 'token-123')
     })
 })

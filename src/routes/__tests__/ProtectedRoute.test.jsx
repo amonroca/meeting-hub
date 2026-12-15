@@ -48,8 +48,18 @@ describe('ProtectedRoute', () => {
     })
 
     it('renderiza o conteúdo protegido quando o usuário está autenticado', () => {
-        renderRota({ isAuthenticated: true, loading: false })
+        renderRota({ isAuthenticated: true, loading: false, user: { isActive: true, organizationId: 'org-1' } })
         expect(screen.getByText('Conteúdo protegido')).toBeInTheDocument()
         expect(screen.queryByText('Página de login')).not.toBeInTheDocument()
+    })
+
+    it.each([
+        [null, 'Perfil indisponível'],
+        [{ isActive: false, organizationId: 'org-1' }, 'Conta desativada'],
+        [{ isActive: true, organizationId: null }, 'Aguardando convite'],
+    ])('bloqueia acesso quando o perfil não permite acesso', (user, message) => {
+        renderRota({ isAuthenticated: true, loading: false, user, logout: vi.fn() })
+        expect(screen.getByText(message)).toBeInTheDocument()
+        expect(screen.queryByText('Conteúdo protegido')).not.toBeInTheDocument()
     })
 })

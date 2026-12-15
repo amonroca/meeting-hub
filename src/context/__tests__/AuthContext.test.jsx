@@ -55,6 +55,41 @@ beforeEach(() => {
 })
 
 describe('AuthProvider', () => {
+    it('recarrega o perfil atualizado depois de aceitar um convite', async () => {
+        mockGetSession.mockResolvedValue({ data: { session: { user: { id: 'user-1', email: 'a@b.com' } } }, error: null })
+        const maybeSingle = vi.fn()
+            .mockResolvedValueOnce({ data: { id: 'user-1', is_active: true, organization_id: null }, error: null })
+            .mockResolvedValueOnce({ data: { id: 'user-1', is_active: true, organization_id: 'org-1', role: 'admin' }, error: null })
+        mockFrom.mockReturnValue({ select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle })
+        let authRef
+        render(<AuthProvider><AuthConsumer onReady={(auth) => { authRef = auth }} /></AuthProvider>)
+        await waitFor(() => expect(authRef.user).not.toBeNull())
+        expect(authRef.user.organizationId).toBeNull()
+        await act(async () => { await authRef.refreshProfile() })
+        expect(authRef.user).toMatchObject({ organizationId: 'org-1', role: 'admin' })
+    })
+
+    it('mantém o perfil atualizado quando uma consulta de evento anterior termina depois', async () => {
+        const session = { user: { id: 'user-1', email: 'a@b.com' } }
+        mockGetSession.mockResolvedValue({ data: { session }, error: null })
+        let finishOldRequest
+        const maybeSingle = vi.fn()
+            .mockResolvedValueOnce({ data: { id: 'user-1', is_active: true, organization_id: null }, error: null })
+            .mockImplementationOnce(() => new Promise((resolve) => { finishOldRequest = resolve }))
+            .mockResolvedValueOnce({ data: { id: 'user-1', is_active: true, organization_id: 'org-1' }, error: null })
+        mockFrom.mockReturnValue({ select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle })
+        let authRef
+        render(<AuthProvider><AuthConsumer onReady={(auth) => { authRef = auth }} /></AuthProvider>)
+        await waitFor(() => expect(authRef.user).not.toBeNull())
+        act(() => mockOnAuthStateChange.mock.calls[0][0]('TOKEN_REFRESHED', session))
+        expect(authRef.loading).toBe(true)
+        await act(async () => { await authRef.refreshProfile() })
+        expect(authRef.loading).toBe(false)
+        await act(async () => { finishOldRequest({ data: { id: 'user-1', is_active: true, organization_id: null }, error: null }) })
+        expect(authRef.user.organizationId).toBe('org-1')
+        expect(authRef.loading).toBe(false)
+    })
+
     it('renderiza os filhos corretamente', async () => {
         render(
             <AuthProvider>
@@ -169,6 +204,15 @@ describe('register (via AuthProvider)', () => {
         expect(mockSignUp).toHaveBeenCalledWith(
             expect.objectContaining({ email: 'joao@test.com', password: 'senha123' })
         )
+    })
+
+    it('preserva o convite no link de confirmação enviado por email', async () => {
+        mockSignUp.mockResolvedValue({ data: {}, error: null })
+        let authRef
+        render(<AuthProvider><AuthConsumer onReady={(auth) => { authRef = auth }} /></AuthProvider>)
+        await waitFor(() => expect(screen.getByTestId('loading').textContent).toBe('false'))
+        await authRef.register('João', 'joao@test.com', 'senha123', 'token+123')
+        expect(mockSignUp.mock.calls[0][0].options.emailRedirectTo).toBe(`${window.location.origin}/email-confirmation?invite=token%2B123`)
     })
 })
 
