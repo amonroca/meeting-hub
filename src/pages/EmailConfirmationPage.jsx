@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { authPath, invitePath } from '../lib/invite'
 
 export default function EmailConfirmationPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const { isAuthenticated, loading, user } = useAuth()
   const [countdown, setCountdown] = useState(10)
+  const token = new URLSearchParams(location.search).get('invite')
 
   const email = location.state?.email || user?.email
   const fullName = location.state?.fullName || user?.name
@@ -35,9 +37,9 @@ export default function EmailConfirmationPage() {
 
   useEffect(() => {
     if (isAuthenticated && countdown === 0) {
-      navigate('/dashboard', { replace: true })
+      navigate(invitePath(token), { replace: true })
     }
-  }, [countdown, isAuthenticated, navigate])
+  }, [countdown, isAuthenticated, navigate, token])
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 px-4 py-10">
@@ -81,13 +83,13 @@ export default function EmailConfirmationPage() {
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <RouterLink
-            to="/login"
+            to={authPath('/login', token)}
             className="rounded-2xl bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-blue-700"
           >
             Ir para o login
           </RouterLink>
           <RouterLink
-            to="/register"
+            to={authPath('/register', token)}
             className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-center text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             Cadastrar outro e-mail

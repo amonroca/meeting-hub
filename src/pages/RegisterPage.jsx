@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react'
-import { Link as RouterLink, useNavigate } from 'react-router-dom'
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { authPath, invitePath } from '../lib/invite'
 
 export default function RegisterPage() {
   const { register, isConfigured } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const token = new URLSearchParams(location.search).get('invite')
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -41,14 +44,16 @@ export default function RegisterPage() {
     setLoading(true)
 
     try {
-      const result = await register(fullName.trim(), email.trim(), password)
+      const result = token
+        ? await register(fullName.trim(), email.trim(), password, token)
+        : await register(fullName.trim(), email.trim(), password)
 
       if (result?.session) {
-        navigate('/dashboard', { replace: true })
+        navigate(invitePath(token), { replace: true })
         return
       }
 
-      navigate('/email-confirmation', {
+      navigate(authPath('/email-confirmation', token), {
         replace: true,
         state: {
           email: email.trim(),
@@ -71,7 +76,7 @@ export default function RegisterPage() {
           </div>
           <h1 className="text-3xl font-bold text-slate-900">Criar conta</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Cadastre-se para acessar a plataforma e acompanhar reuniões, atas e tarefas.
+            Cadastre-se para acompanhar reuniões, atas e tarefas. O acesso à plataforma requer um convite.
           </p>
         </div>
 
@@ -154,7 +159,7 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-sm text-slate-600">
           Já possui uma conta?{' '}
-          <RouterLink to="/login" className="font-semibold text-blue-700 hover:text-blue-600">
+          <RouterLink to={authPath('/login', token)} className="font-semibold text-blue-700 hover:text-blue-600">
             Voltar para o login
           </RouterLink>
         </p>

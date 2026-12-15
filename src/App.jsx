@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './layouts/AppLayout'
 import ProtectedRoute from './routes/ProtectedRoute'
 import DashboardPage from './pages/DashboardPage'
@@ -10,16 +10,20 @@ import SettingsPage from './pages/SettingsPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import EmailConfirmationPage from './pages/EmailConfirmationPage'
+import InvitePage from './pages/InvitePage'
+import { invitePath } from './lib/invite'
 import { useAuth } from './hooks/useAuth'
 
 function PublicOnlyRoute({ children }) {
   const { isAuthenticated, loading } = useAuth()
+  const location = useLocation()
 
   if (loading) {
     return null
   }
 
-  return isAuthenticated ? <Navigate to="/dashboard" replace /> : children
+  const token = new URLSearchParams(location.search).get('invite')
+  return isAuthenticated ? <Navigate to={invitePath(token)} replace /> : children
 }
 
 export default function App() {
@@ -42,6 +46,7 @@ export default function App() {
         }
       />
       <Route path="/email-confirmation" element={<EmailConfirmationPage />} />
+      <Route path="/invite/:token" element={<InvitePage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>

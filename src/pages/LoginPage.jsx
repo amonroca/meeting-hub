@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { authPath, invitePath } from '../lib/invite'
 
 export default function LoginPage() {
   const { login, isConfigured } = useAuth()
@@ -11,7 +12,8 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
-  const redirectTo = location.state?.from?.pathname || '/dashboard'
+  const token = new URLSearchParams(location.search).get('invite')
+  const redirectTo = token ? invitePath(token) : location.state?.from?.pathname || '/dashboard'
 
   const handleSubmit = async (event) => {
     event.preventDefault()
@@ -97,7 +99,7 @@ export default function LoginPage() {
 
           <p className="mt-6 text-sm text-slate-600">
             Ainda não possui conta?{' '}
-            <RouterLink to="/register" className="font-semibold text-blue-700 hover:text-blue-600">
+            <RouterLink to={authPath('/register', token)} className="font-semibold text-blue-700 hover:text-blue-600">
               Criar conta
             </RouterLink>
           </p>

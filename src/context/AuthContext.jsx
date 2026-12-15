@@ -1,4 +1,4 @@
-import { createContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { isSupabaseConfigured, supabase } from '../lib/supabase'
 
 const AuthContext = createContext(undefined)
@@ -19,10 +19,10 @@ function formatAuthError(error) {
     return 'Usuário já cadastrado. Faça login.'
   }
 
-  return message
+  return 'Falha na autenticação. Tente novamente.'
 }
 
-async function buildUserProfile(sessionUser) {
+async function buildUserProfile(sessionUser, strict = false) {
   if (!supabase || !sessionUser) {
     return null
   }
@@ -34,8 +34,12 @@ async function buildUserProfile(sessionUser) {
     .maybeSingle()
 
   if (error && error.code !== 'PGRST116') {
-    console.error('Erro ao carregar perfil do usuário:', error)
+    if (strict) throw error
+    console.error('Erro ao carregar perfil do usuário.')
+    return null
   }
+
+  if (!data) return null
 
   return {
     id: sessionUser.id,
@@ -48,7 +52,7 @@ async function buildUserProfile(sessionUser) {
     role: data?.role || 'user',
     organizationId: data?.organization_id || null,
     avatarUrl: data?.avatar_url || null,
-    isActive: data?.is_active ?? true,
+    isActive: data.is_active === true,
   }
 }
 
@@ -58,6 +62,20 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const sessionUserId = useRef(null)
+  const profileRequest = useRef(0)
+
+  const refreshProfile = useCallback(async () => {
+    if (!session?.user) throw new Error('Faça login para atualizar o perfil.')
+    const request = ++profileRequest.current
+    try {
+      const profile = await buildUserProfile(session.user, true)
+      if (sessionUserId.current === session.user.id && profileRequest.current === request) setUser(profile)
+      return profile
+    } finally {
+      if (sessionUserId.current === session.user.id && profileRequest.current === request) setLoading(false)
+    }
+  }, [session])
 
   // Timer de inatividade: desloga após 30 min sem interação
   useEffect(() => {
@@ -84,6 +102,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let isMounted = true
+    let authEventReceived = false
 
     const syncSession = async (nextSession) => {
       if (!isMounted) {
@@ -91,6 +110,8 @@ export function AuthProvider({ children }) {
       }
 
       setSession(nextSession)
+      sessionUserId.current = nextSession?.user?.id || null
+      const request = ++profileRequest.current
 
       if (!nextSession?.user) {
         setUser(null)
@@ -98,9 +119,16 @@ export function AuthProvider({ children }) {
         return
       }
 
-      const profile = await buildUserProfile(nextSession.user)
+      setLoading(true)
+      setUser(null)
+      let profile = null
+      try {
+        profile = await buildUserProfile(nextSession.user)
+      } catch {
+        console.error('Erro ao carregar perfil do usuário.')
+      }
 
-      if (isMounted) {
+      if (isMounted && sessionUserId.current === nextSession.user.id && profileRequest.current === request) {
         setUser(profile)
         setLoading(false)
       }
@@ -113,15 +141,16 @@ export function AuthProvider({ children }) {
 
     void supabase.auth.getSession().then(({ data, error }) => {
       if (error) {
-        console.error('Erro ao recuperar sessão:', error)
+        console.error('Erro ao recuperar sessão.')
       }
 
-      void syncSession(data.session)
+      if (!authEventReceived) void syncSession(data?.session || null)
     })
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      authEventReceived = true
       void syncSession(nextSession)
     })
 
@@ -149,7 +178,7 @@ export function AuthProvider({ children }) {
     return data
   }
 
-  const register = async (fullName, email, password) => {
+  const register = async (fullName, email, password, inviteToken) => {
     if (!fullName || !email || !password) {
       throw new Error('Informe nome completo, email e senha.')
     }
@@ -164,7 +193,7 @@ export function AuthProvider({ children }) {
       options: {
         emailRedirectTo:
           typeof window !== 'undefined'
-            ? `${window.location.origin}/email-confirmation`
+            ? `${window.location.origin}/email-confirmation${inviteToken ? `?${new URLSearchParams({ invite: inviteToken })}` : ''}`
             : undefined,
         data: {
           full_name: fullName,
@@ -180,6 +209,8 @@ export function AuthProvider({ children }) {
   }
 
   const logout = async () => {
+    sessionUserId.current = null
+    profileRequest.current += 1
     if (supabase) {
       await supabase.auth.signOut()
     }
@@ -198,8 +229,9 @@ export function AuthProvider({ children }) {
       login,
       register,
       logout,
+      refreshProfile,
     }),
-    [session, user, loading],
+    [session, user, loading, refreshProfile],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
