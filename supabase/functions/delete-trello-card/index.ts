@@ -42,7 +42,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const { data: orgSettings } = await supabase
-        .from('organization_settings')
+        .from('organization_secrets')
         .select('trello_api_key, trello_token')
         .eq('organization_id', organizationId)
         .maybeSingle()
@@ -59,10 +59,14 @@ Deno.serve(async (request: Request) => {
     url.searchParams.set('key', trelloApiKey)
     url.searchParams.set('token', trelloToken)
 
-    const trelloResponse = await fetch(url.toString(), { method: 'DELETE' })
+    let trelloResponse: Response
+    try {
+        trelloResponse = await fetch(url.toString(), { method: 'DELETE' })
+    } catch {
+        return jsonResponse({ error: 'Falha ao comunicar com o Trello.' }, 502)
+    }
     if (!trelloResponse.ok) {
-        const details = await trelloResponse.text()
-        return jsonResponse({ error: `Falha ao remover card do Trello: ${details}` }, 502)
+        return jsonResponse({ error: 'Falha ao remover card do Trello.' }, 502)
     }
 
     // 2. Remove o card do array trello_cards na ata

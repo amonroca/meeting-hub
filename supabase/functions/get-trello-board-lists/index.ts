@@ -42,7 +42,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const { data: orgSettings } = await supabase
-        .from('organization_settings')
+        .from('organization_secrets')
         .select('trello_api_key, trello_token')
         .eq('organization_id', organizationId)
         .maybeSingle()
@@ -60,10 +60,14 @@ Deno.serve(async (request: Request) => {
     cardUrl.searchParams.set('token', trelloToken)
     cardUrl.searchParams.set('fields', 'idBoard')
 
-    const cardResponse = await fetch(cardUrl.toString())
+    let cardResponse: Response
+    try {
+        cardResponse = await fetch(cardUrl.toString())
+    } catch {
+        return jsonResponse({ error: 'Falha ao consultar dados do Trello.' }, 502)
+    }
     if (!cardResponse.ok) {
-        const details = await cardResponse.text()
-        return jsonResponse({ error: `Falha ao buscar dados do card: ${details}` }, 502)
+        return jsonResponse({ error: 'Falha ao consultar dados do Trello.' }, 502)
     }
     const cardData: { idBoard: string } = await cardResponse.json()
     const boardId = cardData.idBoard
@@ -75,10 +79,14 @@ Deno.serve(async (request: Request) => {
     listsUrl.searchParams.set('fields', 'id,name')
     listsUrl.searchParams.set('filter', 'open')
 
-    const listsResponse = await fetch(listsUrl.toString())
+    let listsResponse: Response
+    try {
+        listsResponse = await fetch(listsUrl.toString())
+    } catch {
+        return jsonResponse({ error: 'Falha ao consultar listas do Trello.' }, 502)
+    }
     if (!listsResponse.ok) {
-        const details = await listsResponse.text()
-        return jsonResponse({ error: `Falha ao buscar listas do board: ${details}` }, 502)
+        return jsonResponse({ error: 'Falha ao consultar listas do Trello.' }, 502)
     }
 
     const lists: Array<{ id: string; name: string }> = await listsResponse.json()

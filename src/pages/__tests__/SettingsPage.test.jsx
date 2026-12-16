@@ -12,6 +12,11 @@ vi.mock('../../services/googleCalendar', () => ({
 vi.mock('../../services/organizationSettings', () => ({
     getOrganizationSettings: vi.fn().mockResolvedValue(null),
     saveOrganizationSettings: vi.fn().mockResolvedValue(undefined),
+    getTrelloCredentialsStatus: vi.fn().mockResolvedValue({
+        api_key_configurada: true,
+        token_configurado: true,
+    }),
+    setTrelloCredentials: vi.fn().mockResolvedValue(undefined),
 }))
 
 vi.mock('../../services/telegram', () => ({
@@ -38,6 +43,7 @@ vi.mock('../../services/organizationInvites', () => ({
 
 import { useAuth } from '../../hooks/useAuth'
 import { listOrgUsers } from '../../services/telegram'
+import { getOrganizationSettings, getTrelloCredentialsStatus, saveOrganizationSettings, setTrelloCredentials } from '../../services/organizationSettings'
 import { createInvite, listPendingInvites, removeMember, revokeInvite } from '../../services/organizationInvites'
 import SettingsPage from '../SettingsPage.jsx'
 
@@ -103,6 +109,43 @@ describe('SettingsPage', () => {
         await waitFor(() => {
             expect(document.body).toBeInTheDocument()
         })
+    })
+
+    it('mantém as credenciais vazias, mostra apenas o status e não chama RPC ao salvar campos vazios', async () => {
+        const user = userEvent.setup()
+        getOrganizationSettings.mockResolvedValue({
+            trello_api_key: 'secret-key',
+            trello_token: 'secret-token',
+        })
+        renderSettings()
+        await user.click(screen.getByText('Trello'))
+
+        const apiKey = await screen.findByPlaceholderText('Preencha para substituir a chave atual')
+        const token = screen.getByPlaceholderText('Token de acesso do Trello')
+        expect(apiKey).toHaveValue('')
+        expect(token).toHaveValue('')
+        expect(screen.getByText(/API Key configurada · Token configurado/)).toBeInTheDocument()
+        expect(screen.queryByDisplayValue('secret-key')).not.toBeInTheDocument()
+        expect(screen.queryByDisplayValue('secret-token')).not.toBeInTheDocument()
+
+        await user.click(screen.getByRole('button', { name: 'Salvar configurações Trello' }))
+        await waitFor(() => expect(saveOrganizationSettings).toHaveBeenCalled())
+        expect(setTrelloCredentials).not.toHaveBeenCalled()
+    })
+
+    it('salva credenciais preenchidas uma vez via RPC dedicada', async () => {
+        const user = userEvent.setup()
+        renderSettings()
+        await user.click(screen.getByText('Trello'))
+        await user.type(await screen.findByPlaceholderText('Preencha para substituir a chave atual'), 'new-key')
+        await user.type(screen.getByPlaceholderText('Token de acesso do Trello'), 'new-token')
+        await user.click(screen.getByRole('button', { name: 'Salvar configurações Trello' }))
+
+        await waitFor(() => {
+            expect(setTrelloCredentials).toHaveBeenCalledTimes(1)
+            expect(setTrelloCredentials).toHaveBeenCalledWith('new-key', 'new-token')
+        })
+        expect(getTrelloCredentialsStatus).toHaveBeenCalled()
     })
 
         it('cria convite e permite copiar o link exibido uma vez', async () => {

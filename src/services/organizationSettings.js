@@ -10,7 +10,7 @@ export async function getOrganizationSettings(organizationId) {
     const client = getSupabaseClient()
     const { data, error } = await client
         .from('organization_settings')
-        .select('drive_root_folder_id, type_folder_map, minutes_prompt, trello_api_key, trello_token, trello_list_map, trello_board_id')
+        .select('drive_root_folder_id, type_folder_map, minutes_prompt, trello_list_map, trello_board_id')
         .eq('organization_id', organizationId)
         .maybeSingle()
 
@@ -23,7 +23,7 @@ export async function getOrganizationSettings(organizationId) {
  * @param {string} organizationId
  * @param {{ typeFolderMap: Record<string, string>, driveRootFolderId?: string }} settings
  */
-export async function saveOrganizationSettings(organizationId, { typeFolderMap, driveRootFolderId, minutesPrompt, trelloApiKey, trelloToken, trelloListMap }) {
+export async function saveOrganizationSettings(organizationId, { typeFolderMap, driveRootFolderId, minutesPrompt, trelloListMap }) {
     if (!isSupabaseConfigured || !organizationId) {
         throw new Error('Supabase não configurado.')
     }
@@ -37,12 +37,28 @@ export async function saveOrganizationSettings(organizationId, { typeFolderMap, 
                 type_folder_map: typeFolderMap,
                 ...(driveRootFolderId !== undefined ? { drive_root_folder_id: driveRootFolderId || null } : {}),
                 ...(minutesPrompt !== undefined ? { minutes_prompt: minutesPrompt || null } : {}),
-                ...(trelloApiKey !== undefined ? { trello_api_key: trelloApiKey || null } : {}),
-                ...(trelloToken !== undefined ? { trello_token: trelloToken || null } : {}),
                 ...(trelloListMap !== undefined ? { trello_list_map: trelloListMap } : {}),
             },
             { onConflict: 'organization_id' },
         )
+
+    if (error) throw error
+}
+
+export async function getTrelloCredentialsStatus() {
+    const client = getSupabaseClient()
+    const { data, error } = await client.rpc('get_trello_credentials_status')
+
+    if (error) throw error
+    return data
+}
+
+export async function setTrelloCredentials(apiKey, token) {
+    const client = getSupabaseClient()
+    const { error } = await client.rpc('set_trello_credentials', {
+        p_api_key: apiKey || null,
+        p_token: token || null,
+    })
 
     if (error) throw error
 }

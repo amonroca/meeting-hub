@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
 import { isGoogleCalendarConfigured } from '../services/googleCalendar'
-import { getOrganizationSettings, saveOrganizationSettings } from '../services/organizationSettings'
+import { getOrganizationSettings, getTrelloCredentialsStatus, saveOrganizationSettings, setTrelloCredentials } from '../services/organizationSettings'
 import { generateTelegramLinkToken, getTelegramStatus, unlinkTelegram, listTelegramContacts, addTelegramContact, removeTelegramContact, listOrgUsers, updateUserNotificationTypes } from '../services/telegram'
 import { listMeetingTypeOptions } from '../services/meetingMinutes'
 import { createInvite, listPendingInvites, removeMember, revokeInvite } from '../services/organizationInvites'
@@ -76,6 +76,7 @@ export default function SettingsPage() {
   const [promptMessage, setPromptMessage] = useState({ type: '', text: '' })
   const [trelloApiKey, setTrelloApiKey] = useState('')
   const [trelloToken, setTrelloToken] = useState('')
+  const [trelloCredentialsStatus, setTrelloCredentialsStatus] = useState(null)
   const [trelloListMap, setTrelloListMap] = useState({})
   const [trelloSaving, setTrelloSaving] = useState(false)
   const [trelloMessage, setTrelloMessage] = useState({ type: '', text: '' })
@@ -315,7 +316,7 @@ export default function SettingsPage() {
   }
 
   useEffect(() => {
-    if (!user?.organizationId) return
+    if (!isAdmin || !user?.organizationId) return
 
     getOrganizationSettings(user.organizationId)
       .then((settings) => {
@@ -325,12 +326,13 @@ export default function SettingsPage() {
         if (settings?.minutes_prompt) {
           setMinutesPrompt(settings.minutes_prompt)
         }
-        if (settings?.trello_api_key) setTrelloApiKey(settings.trello_api_key)
-        if (settings?.trello_token) setTrelloToken(settings.trello_token)
         if (settings?.trello_list_map) setTrelloListMap(settings.trello_list_map)
       })
       .catch(() => { })
-  }, [user?.organizationId])
+    getTrelloCredentialsStatus()
+      .then(setTrelloCredentialsStatus)
+      .catch(() => setTrelloCredentialsStatus(null))
+  }, [isAdmin, user?.organizationId])
 
   async function handleSaveDriveSettings(e) {
     e.preventDefault()
@@ -360,10 +362,14 @@ export default function SettingsPage() {
     try {
       await saveOrganizationSettings(user.organizationId, {
         typeFolderMap: folderPaths,
-        trelloApiKey,
-        trelloToken,
         trelloListMap,
       })
+      if (trelloApiKey.trim() || trelloToken.trim()) {
+        await setTrelloCredentials(trelloApiKey, trelloToken)
+        setTrelloApiKey('')
+        setTrelloToken('')
+        setTrelloCredentialsStatus(await getTrelloCredentialsStatus())
+      }
       setTrelloMessage({ type: 'success', text: 'Configurações do Trello salvas com sucesso.' })
     } catch (err) {
       setTrelloMessage({ type: 'error', text: err.message || 'Falha ao salvar configurações do Trello.' })
@@ -643,6 +649,12 @@ export default function SettingsPage() {
                 trello.com/app-key
               </a>.
             </p>
+            <p className="mt-2 text-sm text-slate-600">
+              Credenciais: {trelloCredentialsStatus === null
+                ? 'status indisponível'
+                : `API Key ${trelloCredentialsStatus.api_key_configurada ? 'configurada' : 'não configurada'} · Token ${trelloCredentialsStatus.token_configurado ? 'configurado' : 'não configurado'}`}.
+              {' '}Deixe os campos vazios para manter os valores atuais; preencher substitui cada valor informado.
+            </p>
           </div>
 
           <form onSubmit={handleSaveTrelloSettings} className="space-y-4">
@@ -663,10 +675,10 @@ export default function SettingsPage() {
                     <td className="px-4 py-3 font-medium text-slate-700 align-middle">API Key</td>
                     <td className="px-4 py-2.5 align-middle">
                       <input
-                        type="text"
+                        type="password"
                         value={trelloApiKey}
                         onChange={(e) => setTrelloApiKey(e.target.value)}
-                        placeholder="Chave da API do Trello"
+                        placeholder="Preencha para substituir a chave atual"
                         disabled={!isConfigured || trelloSaving}
                         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:opacity-60"
                       />
