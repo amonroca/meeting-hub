@@ -181,7 +181,7 @@ Deno.serve(async (request: Request) => {
                     .eq('id', commentReq.id)
 
                 const { data: orgSettings } = await supabase
-                    .from('organization_settings')
+                    .from('organization_secrets')
                     .select('trello_api_key, trello_token')
                     .eq('organization_id', commentReq.organization_id)
                     .maybeSingle()
@@ -193,12 +193,15 @@ Deno.serve(async (request: Request) => {
                     const commentUrl = new URL(`https://api.trello.com/1/cards/${commentReq.card_id}/actions/comments`)
                     commentUrl.searchParams.set('key', trelloApiKey)
                     commentUrl.searchParams.set('token', trelloToken)
-                    const commentRes = await fetch(commentUrl.toString(), {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ text }),
-                    })
-                    if (commentRes.ok) {
+                    let commentRes: Response | null = null
+                    try {
+                        commentRes = await fetch(commentUrl.toString(), {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ text }),
+                        })
+                    } catch { }
+                    if (commentRes?.ok) {
                         await sendMessage(
                             botToken, chatId,
                             `✅ <b>Comentário adicionado!</b>\n\n💬 <i>${text}</i>\n\n📋 <b>${commentReq.card_name || 'Tarefa'}</b>`,
@@ -479,8 +482,7 @@ Deno.serve(async (request: Request) => {
                 })
 
                 if (!tasksRes.ok) {
-                    const errBody = await tasksRes.text().catch(() => '(sem corpo)')
-                    console.error(`[/tarefas] get-trello-tasks falhou: status=${tasksRes.status} body=${errBody}`)
+                    console.error(`[/tarefas] get-trello-tasks falhou: status=${tasksRes.status}`)
                     await sendMessage(botToken, chatId, '⚠️ Não foi possível buscar as tarefas. Tente novamente mais tarde.')
                     return ok()
                 }
@@ -718,7 +720,7 @@ Informe este código ao secretário da estaca para que ele possa cadastrá-lo e 
 
                 // Busca credenciais Trello
                 const { data: orgSettings } = await supabase
-                    .from('organization_settings')
+                    .from('organization_secrets')
                     .select('trello_api_key, trello_token')
                     .eq('organization_id', organizationId)
                     .maybeSingle()
@@ -735,11 +737,17 @@ Informe este código ao secretário da estaca para que ele possa cadastrá-lo e 
                 const trelloUrl = new URL(`https://api.trello.com/1/cards/${cardId}`)
                 trelloUrl.searchParams.set('key', trelloApiKey)
                 trelloUrl.searchParams.set('token', trelloToken)
-                const trelloRes = await fetch(trelloUrl.toString(), {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ idList: listId }),
-                })
+                let trelloRes: Response
+                try {
+                    trelloRes = await fetch(trelloUrl.toString(), {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ idList: listId }),
+                    })
+                } catch {
+                    await answerCallbackQuery(botToken, callbackQueryId, '⚠️ Erro ao atualizar no Trello.')
+                    return ok()
+                }
 
                 if (!trelloRes.ok) {
                     await answerCallbackQuery(botToken, callbackQueryId, '⚠️ Erro ao atualizar no Trello.')
@@ -767,10 +775,13 @@ Informe este código ao secretário da estaca para que ele possa cadastrá-lo e 
                 }
 
                 // Busca nome da lista para o feedback
-                const listRes = await fetch(
-                    `https://api.trello.com/1/lists/${listId}?fields=name&key=${trelloApiKey}&token=${trelloToken}`,
-                )
-                const listData = listRes.ok ? await listRes.json() : null
+                let listData: { name?: string } | null = null
+                try {
+                    const listRes = await fetch(
+                        `https://api.trello.com/1/lists/${listId}?fields=name&key=${trelloApiKey}&token=${trelloToken}`,
+                    )
+                    listData = listRes.ok ? await listRes.json() : null
+                } catch { }
                 const displayName = listData?.name || 'novo status'
 
                 await answerCallbackQuery(botToken, callbackQueryId, `✅ Status atualizado para "${displayName}"!`)

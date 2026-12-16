@@ -631,11 +631,15 @@ async function createTrelloCard(
     url.searchParams.set('name', task.title)
     url.searchParams.set('desc', desc)
 
-    const response = await fetch(url.toString(), { method: 'POST' })
+    let response: Response
+    try {
+        response = await fetch(url.toString(), { method: 'POST' })
+    } catch {
+        throw new Error('Falha ao comunicar com o Trello.')
+    }
 
     if (!response.ok) {
-        const details = await response.text()
-        throw new Error(`Falha ao criar card Trello "${task.description}": ${details}`)
+        throw new Error('Falha ao criar card no Trello.')
     }
 
     const card = await response.json()
@@ -737,15 +741,21 @@ Deno.serve(async (request: Request) => {
         // 1. Busca configurações da organização (pasta do Drive por tipo, prompt e Trello)
         const { data: orgSettings } = await supabase
             .from('organization_settings')
-            .select('drive_root_folder_id, type_folder_map, minutes_prompt, trello_api_key, trello_token, trello_list_map')
+            .select('drive_root_folder_id, type_folder_map, minutes_prompt, trello_list_map')
+            .eq('organization_id', organizationId)
+            .maybeSingle()
+
+        const { data: orgSecrets } = await supabase
+            .from('organization_secrets')
+            .select('trello_api_key, trello_token')
             .eq('organization_id', organizationId)
             .maybeSingle()
 
         const typeFolderMap: Record<string, string> = orgSettings?.type_folder_map || {}
         const rootFolderId: string | undefined = orgSettings?.drive_root_folder_id
         const customPrompt: string | undefined = orgSettings?.minutes_prompt || undefined
-        const trelloApiKey: string | undefined = orgSettings?.trello_api_key
-        const trelloToken: string | undefined = orgSettings?.trello_token
+        const trelloApiKey: string | undefined = orgSecrets?.trello_api_key
+        const trelloToken: string | undefined = orgSecrets?.trello_token
         const trelloListMap: Record<string, string> = orgSettings?.trello_list_map || {}
 
         // 2. Obtém token Google

@@ -116,7 +116,7 @@ Deno.serve(async (request: Request) => {
 
     // 1. Busca credenciais Trello e Telegram
     const { data: orgSettings } = await supabase
-        .from('organization_settings')
+        .from('organization_secrets')
         .select('trello_api_key, trello_token')
         .eq('organization_id', organizationId)
         .maybeSingle()

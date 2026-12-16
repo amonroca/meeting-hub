@@ -54,7 +54,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const { data: orgSettings } = await supabase
-        .from('organization_settings')
+        .from('organization_secrets')
         .select('trello_api_key, trello_token')
         .eq('organization_id', organizationId)
         .maybeSingle()
@@ -75,15 +75,19 @@ Deno.serve(async (request: Request) => {
     if (desc !== undefined) body.desc = desc
     if (idList !== undefined) body.idList = idList
 
-    const response = await fetch(url.toString(), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-    })
+    let response: Response
+    try {
+        response = await fetch(url.toString(), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+        })
+    } catch {
+        return jsonResponse({ error: 'Falha ao comunicar com o Trello.' }, 502)
+    }
 
     if (!response.ok) {
-        const details = await response.text()
-        return jsonResponse({ error: `Falha ao atualizar card no Trello: ${details}` }, 502)
+        return jsonResponse({ error: 'Falha ao atualizar card no Trello.' }, 502)
     }
 
     const card = await response.json()
