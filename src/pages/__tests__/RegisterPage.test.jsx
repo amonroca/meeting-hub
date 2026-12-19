@@ -14,6 +14,7 @@ const mockRegister = vi.fn()
 
 beforeEach(() => {
     vi.clearAllMocks()
+    sessionStorage.clear()
     useAuth.mockReturnValue({
         register: mockRegister,
         isConfigured: true,
@@ -114,14 +115,14 @@ describe('RegisterPage', () => {
                 </Routes>
             </MemoryRouter>
         )
-        expect(screen.getByRole('link', { name: /voltar para o login/i })).toHaveAttribute('href', '/login?invite=token-123')
+        expect(screen.getByRole('link', { name: /voltar para o login/i })).toHaveAttribute('href', '/login')
         await userEvent.type(screen.getByLabelText(/nome/i), 'João')
         await userEvent.type(screen.getByLabelText(/email/i), 'joao@test.com')
         const [senha, confirmar] = screen.getAllByLabelText(/senha/i)
         await userEvent.type(senha, 'senha123')
         await userEvent.type(confirmar, 'senha123')
         await userEvent.click(screen.getByRole('button', { name: /criar conta/i }))
-        expect(await screen.findByText('Confirmação ?invite=token-123')).toBeInTheDocument()
+        expect(await screen.findByText('Confirmação')).toBeInTheDocument()
         expect(mockRegister).toHaveBeenCalledWith('João', 'joao@test.com', 'senha123', 'token-123')
     })
 })

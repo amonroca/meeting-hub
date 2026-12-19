@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { authPath } from '../lib/invite'
+import { authPath, clearInviteToken } from '../lib/invite'
+import { useInviteToken } from '../hooks/useInviteToken'
 import { supabase } from '../lib/supabase'
 
 export default function InvitePage() {
   const { token } = useParams()
+  const { queryFallback } = useInviteToken(token)
   const { isAuthenticated, loading, user, logout, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
@@ -23,6 +25,7 @@ export default function InvitePage() {
         if (!supabase) throw new Error('unavailable')
         const { error: rpcError } = await supabase.rpc('accept_invite', { p_token: token })
         if (rpcError) {
+          clearInviteToken(token)
           if (rpcError.message?.includes('already associated')) {
             setError('Sua conta já pertence a uma organização.')
           } else {
@@ -32,6 +35,7 @@ export default function InvitePage() {
         }
         inviteAccepted = true
         setAcceptedToken(token)
+        clearInviteToken(token)
       }
 
       const profile = await refreshProfile()
@@ -53,6 +57,11 @@ export default function InvitePage() {
     }
   }, [acceptInvite, loading, isAuthenticated, token])
 
+  const discardInvite = () => {
+    clearInviteToken(token)
+    navigate('/dashboard', { replace: true })
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
@@ -63,8 +72,8 @@ export default function InvitePage() {
           <>
             <p className="mt-4 text-slate-600">Entre ou crie uma conta com o e-mail que recebeu o convite.</p>
             <div className="mt-6 flex gap-4">
-              <Link className="font-semibold text-blue-700" to={authPath('/login', token)}>Entrar</Link>
-              <Link className="font-semibold text-blue-700" to={authPath('/register', token)}>Criar conta</Link>
+              <Link className="font-semibold text-blue-700" to={authPath('/login', queryFallback)}>Entrar</Link>
+              <Link className="font-semibold text-blue-700" to={authPath('/register', queryFallback)}>Criar conta</Link>
             </div>
           </>
         ) : (
@@ -74,6 +83,11 @@ export default function InvitePage() {
             <button type="button" disabled={submitting} onClick={acceptInvite} className="mt-6 rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white disabled:opacity-60">
               {submitting ? 'Aceitando convite...' : accepted ? 'Atualizar perfil' : 'Tentar novamente'}
             </button>
+            {error && (
+              <button type="button" onClick={discardInvite} className="ml-4 font-semibold text-blue-700">
+                Descartar convite
+              </button>
+            )}
             {!accepted && (
               <button type="button" onClick={() => void logout()} className="ml-4 font-semibold text-blue-700">
                 Trocar de conta

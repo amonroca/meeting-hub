@@ -19,8 +19,8 @@ export function authErrorResponse(status: number, error: string): Response {
 /**
  * Autentica a requisição. A organização retornada vem sempre de user_profiles.organization_id;
  * um organizationId divergente no corpo resulta em 403.
- * Chamadas internas com a service_role key (comparada ao valor do ambiente) são aceitas como
- * credencial de serviço; nesse caso organizationId vem do corpo (origem confiável).
+ * A service_role key é rejeitada como credencial de entrada; ela é usada apenas pelo servidor
+ * para acessar o banco de dados.
  */
 export async function authenticate(request: Request, bodyOrganizationId?: string | null): Promise<AuthResult> {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')

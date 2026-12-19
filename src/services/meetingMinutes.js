@@ -151,17 +151,6 @@ export async function generateMeetingMinutes({
 }
 
 /**
- * Busca todas as tarefas das atas, enriquecidas com o status atual no Trello
- * (nome da lista em que o card se encontra).
- *
- * @param {string} organizationId
- * @returns {Promise<Array>}
- */
-export async function getTrelloTasks() {
-  return []
-}
-
-/**
  * Envia um arquivo de áudio para a Edge Function de transcrição.
  *
  * @param {File} file  Arquivo de áudio (MP3, M4A, WAV, OGG, WEBM, FLAC). Máximo 200 MB.
@@ -208,43 +197,6 @@ export async function transcribeAudio(file) {
   }
 
   return responseBody.transcript
-}
-
-/**
- * Busca todas as listas abertas do board Trello ao qual um card pertence.
- *
- * @param {string} organizationId
- * @param {string} cardId
- * @returns {Promise<Array<{ id: string, name: string }>>}
- */
-export async function getTrelloBoardLists() {
-  return []
-}
-
-/**
- * Atualiza um card do Trello (título, descrição e/ou lista).
- *
- * @param {object} params
- * @param {string} params.organizationId
- * @param {string} params.cardId
- * @param {string} [params.name]
- * @param {string} [params.desc]
- * @param {string} [params.idList]
- * @returns {Promise<{ id, name, desc, idList, url }>}
- */
-export async function updateTrelloCard() {
-  throw new Error('Trello não configurado.')
-}
-
-/**
- * Remove um card do Trello e do array trello_cards da ata.
- *
- * @param {string} organizationId
- * @param {string} cardId
- * @param {string} minuteId
- */
-export async function deleteTrelloCard() {
-  throw new Error('Trello não configurado.')
 }
 
 /**

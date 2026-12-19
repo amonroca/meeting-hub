@@ -8,7 +8,7 @@ import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
 import EmailConfirmationPage from './pages/EmailConfirmationPage'
 import InvitePage from './pages/InvitePage'
-import { invitePath } from './lib/invite'
+import { invitePath, readInviteToken } from './lib/invite'
 import { useAuth } from './hooks/useAuth'
 
 function PublicOnlyRoute({ children }) {
@@ -19,7 +19,7 @@ function PublicOnlyRoute({ children }) {
     return null
   }
 
-  const token = new URLSearchParams(location.search).get('invite')
+  const token = new URLSearchParams(location.search).get('invite') || readInviteToken()
   return isAuthenticated ? <Navigate to={invitePath(token)} replace /> : children
 }
 

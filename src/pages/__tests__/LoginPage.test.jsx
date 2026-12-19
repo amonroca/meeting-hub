@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 vi.mock('../../hooks/useAuth', () => ({
     useAuth: vi.fn(),
@@ -14,6 +14,7 @@ const mockLogin = vi.fn()
 
 beforeEach(() => {
     vi.clearAllMocks()
+    sessionStorage.clear()
     useAuth.mockReturnValue({
         login: mockLogin,
         isConfigured: true,
@@ -82,10 +83,33 @@ describe('LoginPage', () => {
                 </Routes>
             </MemoryRouter>
         )
-        expect(screen.getByRole('link', { name: /criar conta/i })).toHaveAttribute('href', '/register?invite=token-123')
+        expect(screen.getByRole('link', { name: /criar conta/i })).toHaveAttribute('href', '/register')
         await userEvent.type(screen.getByLabelText(/email/i), 'test@test.com')
         await userEvent.type(screen.getByLabelText(/senha/i), 'senha123')
         await userEvent.click(screen.getByRole('button', { name: /entrar/i }))
         expect(await screen.findByText('Convite retornado')).toBeInTheDocument()
+    })
+
+    it('mantém o convite nas rotas quando sessionStorage não permite gravação', async () => {
+        const storage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+        function Register() {
+            return <div>Cadastro {useLocation().search}</div>
+        }
+        try {
+            render(
+                <MemoryRouter initialEntries={['/login?invite=token-123']}>
+                    <Routes>
+                        <Route path="/login" element={<LoginPage />} />
+                        <Route path="/register" element={<Register />} />
+                    </Routes>
+                </MemoryRouter>
+            )
+            const link = screen.getByRole('link', { name: /criar conta/i })
+            expect(link).toHaveAttribute('href', '/register?invite=token-123')
+            await userEvent.click(link)
+            expect(screen.getByText('Cadastro ?invite=token-123')).toBeInTheDocument()
+        } finally {
+            storage.mockRestore()
+        }
     })
 })

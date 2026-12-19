@@ -1,6 +1,6 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { authenticate } from '../_shared/auth.ts'
-import { buildAzureJobUrls, isHttpsUrl, isSafeStoragePath, isValidAzureJobId } from '../_shared/azureJobUrl.ts'
+import { buildAzureJobUrls, downloadAzureResult, isHttpsUrl, isSafeStoragePath, isValidAzureJobId } from '../_shared/azureJobUrl.ts'
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -171,8 +171,8 @@ Deno.serve(async (request: Request) => {
         return jsonResponse({ status: 'failed', error: 'URL do resultado inválida.' })
     }
 
-    const resultResponse = await fetch(contentUrl)
-    if (!resultResponse.ok) {
+    const resultResponse = await downloadAzureResult(contentUrl)
+    if (!resultResponse?.ok) {
         await supabase.storage.from(BUCKET).remove([storagePath])
         await fetch(jobUrls.statusUrl, {
             method: 'DELETE',

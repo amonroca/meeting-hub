@@ -30,6 +30,29 @@ export function isHttpsUrl(value: unknown): value is string {
     }
 }
 
+export function isAllowedAzureSpeechHost(hostname: unknown): hostname is string {
+    if (typeof hostname !== 'string') return false
+
+    const host = hostname.toLowerCase()
+    return host === 'api.cognitive.microsoft.com'
+        || host.endsWith('.api.cognitive.microsoft.com')
+        || host === 'cognitiveservices.azure.com'
+        || host.endsWith('.cognitiveservices.azure.com')
+}
+
+export async function downloadAzureResult(
+    contentUrl: unknown,
+    fetcher: typeof fetch = fetch,
+): Promise<Response | null> {
+    if (!isHttpsUrl(contentUrl)) return null
+
+    try {
+        return await fetcher(contentUrl, { redirect: 'error' })
+    } catch {
+        return null
+    }
+}
+
 export function buildAzureJobUrls(jobId: unknown, endpoint: unknown): AzureJobUrls {
     if (!isValidAzureJobId(jobId)) {
         throw new Error('Invalid Azure Speech job ID.')
@@ -53,6 +76,7 @@ export function buildAzureJobUrls(jobId: unknown, endpoint: unknown): AzureJobUr
         || endpointUrl.search
         || endpointUrl.hash
         || endpointUrl.pathname !== '/'
+        || !isAllowedAzureSpeechHost(endpointUrl.hostname)
     ) {
         throw new Error('Invalid Azure Speech endpoint.')
     }

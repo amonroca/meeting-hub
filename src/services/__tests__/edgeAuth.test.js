@@ -65,9 +65,9 @@ describe('resolveAuth', () => {
     expect(result).toMatchObject({ ok: true, organizationId: 'org-1' })
   })
 
-  it('aceita a service_role key do ambiente como credencial de serviço', async () => {
+  it('rejeita a service_role key do ambiente como credencial de entrada', async () => {
     const result = await resolveAuth('Bearer ' + SERVICE_KEY, 'org-9', makeDeps())
-    expect(result).toMatchObject({ ok: true, service: true, organizationId: 'org-9' })
+    expect(result).toMatchObject({ ok: false, status: 401 })
   })
 
   it('não aceita um token qualquer como credencial de serviço', async () => {
