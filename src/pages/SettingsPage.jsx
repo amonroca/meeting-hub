@@ -222,7 +222,6 @@ export default function SettingsPage() {
         role: newContact.role.trim(),
         meetingTypes: newContact.meetingTypes,
         linkCode: newContact.linkCode.trim(),
-        createdBy: user.id,
       })
       setContacts((prev) => [...prev, contact].sort((a, b) => a.full_name.localeCompare(b.full_name)))
       setNewContact({ fullName: '', role: '', meetingTypes: [], linkCode: '' })
@@ -363,6 +362,9 @@ export default function SettingsPage() {
               <div className="flex-1">
                 <h2 className="text-lg font-semibold text-slate-900">{user?.name || 'Usuário'}</h2>
                 <p className="text-sm text-slate-500">{user?.email}</p>
+                <p className="mt-1 text-sm font-medium text-slate-700">
+                  Organização: {user?.organizationName || 'Não vinculada'}
+                </p>
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <span className="inline-flex rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">
@@ -457,7 +459,7 @@ export default function SettingsPage() {
           <div className="mb-4">
             <h2 className="text-lg font-semibold text-slate-900">Usuários</h2>
             <p className="mt-0.5 text-sm text-slate-500">
-              Defina quais tipos de reunião cada usuário deve receber notificações. Sem seleção = recebe todos os tipos.
+              Organização: {user?.organizationName || 'Não vinculada'} · Defina quais tipos de reunião cada usuário deve receber notificações. Sem seleção = recebe todos os tipos.
             </p>
           </div>
 

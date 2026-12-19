@@ -70,12 +70,17 @@ export async function resolveAuth(
     }
     if (!user) return { ok: false, status: 401, error: 'Sessão inválida ou expirada.' }
 
-    const profile = await deps.getProfile(user.id)
+    let profile: AuthProfile | null = null
+    try {
+        profile = await deps.getProfile(user.id)
+    } catch {
+        profile = null
+    }
     if (!profile || profile.is_active === false || !profile.organization_id) {
         return { ok: false, status: 403, error: 'Usuário sem acesso.' }
     }
 
-    if (bodyOrganizationId && bodyOrganizationId !== profile.organization_id) {
+    if (bodyOrganizationId !== undefined && bodyOrganizationId !== null && bodyOrganizationId !== profile.organization_id) {
         return { ok: false, status: 403, error: 'Acesso negado a esta organização.' }
     }
 

@@ -111,44 +111,20 @@ export async function listTelegramContacts(organizationId) {
  * Adiciona um contato externo usando o código gerado pelo bot.
  * Resolve o código para o telegram_chat_id e cria o registro.
  */
-export async function addTelegramContact({ organizationId, fullName, role, meetingTypes, linkCode, createdBy }) {
+export async function addTelegramContact({ organizationId, fullName, role, meetingTypes, linkCode }) {
     if (!isSupabaseConfigured) throw new Error('Supabase não configurado.')
 
     const client = getSupabaseClient()
+    const { data, error } = await client.rpc('add_telegram_contact', {
+        p_organization_id: organizationId,
+        p_full_name: fullName,
+        p_role: role,
+        p_meeting_types: meetingTypes,
+        p_link_code: linkCode,
+    })
 
-    // Resolve o código para o chat_id
-    const { data: linkData, error: linkError } = await client
-        .from('telegram_link_codes')
-        .select('telegram_chat_id, expires_at')
-        .eq('code', linkCode.toUpperCase())
-        .maybeSingle()
-
-    if (linkError) throw linkError
-    if (!linkData) throw new Error('Código de vinculação inválido ou expirado.')
-    if (new Date(linkData.expires_at) < new Date()) throw new Error('Código de vinculação expirado. Peça à pessoa para enviar /start novamente.')
-
-    const { data: contact, error: insertError } = await client
-        .from('telegram_contacts')
-        .insert({
-            organization_id: organizationId,
-            full_name: fullName,
-            role,
-            telegram_chat_id: linkData.telegram_chat_id,
-            meeting_types: meetingTypes,
-            created_by: createdBy,
-        })
-        .select('id, full_name, role, telegram_chat_id, meeting_types')
-        .single()
-
-    if (insertError) {
-        if (insertError.code === '23505') throw new Error('Esta conta do Telegram já está vinculada a outro contato.')
-        throw insertError
-    }
-
-    // Remove o código usado
-    await client.from('telegram_link_codes').delete().eq('code', linkCode.toUpperCase())
-
-    return contact
+    if (error) throw error
+    return data
 }
 
 /**

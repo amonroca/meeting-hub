@@ -60,13 +60,14 @@ describe('AuthProvider', () => {
         const maybeSingle = vi.fn()
             .mockResolvedValueOnce({ data: { id: 'user-1', is_active: true, organization_id: null }, error: null })
             .mockResolvedValueOnce({ data: { id: 'user-1', is_active: true, organization_id: 'org-1', role: 'admin' }, error: null })
+            .mockResolvedValueOnce({ data: { name: 'Organization B' }, error: null })
         mockFrom.mockReturnValue({ select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), maybeSingle })
         let authRef
         render(<AuthProvider><AuthConsumer onReady={(auth) => { authRef = auth }} /></AuthProvider>)
         await waitFor(() => expect(authRef.user).not.toBeNull())
         expect(authRef.user.organizationId).toBeNull()
         await act(async () => { await authRef.refreshProfile() })
-        expect(authRef.user).toMatchObject({ organizationId: 'org-1', role: 'admin' })
+        expect(authRef.user).toMatchObject({ organizationId: 'org-1', organizationName: 'Organization B', role: 'admin' })
     })
 
     it('mantém o perfil atualizado quando uma consulta de evento anterior termina depois', async () => {
