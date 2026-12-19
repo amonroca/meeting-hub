@@ -2,6 +2,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { authenticate } from '../_shared/auth.ts'
+import { getOrganizationMinutesPrompt } from '../_shared/minutesPrompt.ts'
 
 const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -143,6 +144,7 @@ Deno.serve(async (request: Request) => {
             trello_cards: [],
             attendees,
             generation_status: 'processing',
+            generated_by: auth.user.id,
         },
         { onConflict: 'organization_id,google_event_id' },
     )
@@ -151,11 +153,7 @@ Deno.serve(async (request: Request) => {
     }
 
     try {
-        const { data: orgSettings } = await supabase
-            .from('organization_settings')
-            .select('minutes_prompt')
-            .eq('organization_id', organizationId)
-            .maybeSingle()
+        const minutesPrompt = await getOrganizationMinutesPrompt(supabase, organizationId)
 
         const minutesContent = await generateMinutesWithAI(
             title,
@@ -163,7 +161,7 @@ Deno.serve(async (request: Request) => {
             meetingAt,
             transcript,
             attendees,
-            orgSettings?.minutes_prompt || undefined,
+            minutesPrompt,
         )
 
         const formattedDate = new Date(meetingAt).toLocaleDateString('pt-BR', {

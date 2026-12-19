@@ -41,6 +41,20 @@ async function buildUserProfile(sessionUser, strict = false) {
 
   if (!data) return null
 
+  let organizationName = null
+  if (data.organization_id) {
+    try {
+      const { data: organization } = await supabase
+        .from('organizations')
+        .select('name')
+        .eq('id', data.organization_id)
+        .maybeSingle()
+      organizationName = organization?.name || null
+    } catch {
+      organizationName = null
+    }
+  }
+
   return {
     id: sessionUser.id,
     email: data?.email || sessionUser.email,
@@ -51,6 +65,7 @@ async function buildUserProfile(sessionUser, strict = false) {
       'Usuário',
     role: data?.role || 'user',
     organizationId: data?.organization_id || null,
+    organizationName,
     avatarUrl: data?.avatar_url || null,
     isActive: data.is_active === true,
   }

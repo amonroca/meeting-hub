@@ -44,6 +44,24 @@ describe('resolveAuth', () => {
     expect(result).toMatchObject({ ok: false, status: 403 })
   })
 
+  it('retorna 403 se o perfil não puder ser consultado', async () => {
+    const deps = makeDeps({
+      getUser: vi.fn(async () => ({ id: 'user-1' })),
+      getProfile: vi.fn(async () => { throw new Error('database unavailable') }),
+    })
+    const result = await resolveAuth('Bearer ' + 'valid-jwt', null, deps)
+    expect(result).toMatchObject({ ok: false, status: 403 })
+  })
+
+  it('retorna 403 para usuário sem organização', async () => {
+    const deps = makeDeps({
+      getUser: vi.fn(async () => ({ id: 'user-1' })),
+      getProfile: vi.fn(async () => ({ organization_id: null, is_active: true })),
+    })
+    const result = await resolveAuth('Bearer ' + 'valid-jwt', null, deps)
+    expect(result).toMatchObject({ ok: false, status: 403 })
+  })
+
   it('retorna 403 para usuário inativo', async () => {
     const deps = makeDeps({ getProfile: vi.fn(async () => ({ organization_id: 'org-1', is_active: false })) })
     const result = await resolveAuth('Bearer valid-jwt', null, deps)
@@ -52,6 +70,11 @@ describe('resolveAuth', () => {
 
   it('retorna 403 quando o organizationId do corpo é de outra organização', async () => {
     const result = await resolveAuth('Bearer valid-jwt', 'org-2', makeDeps())
+    expect(result).toMatchObject({ ok: false, status: 403 })
+  })
+
+  it('retorna 403 quando o organizationId informado está vazio', async () => {
+    const result = await resolveAuth('Bearer ' + 'valid-jwt', '', makeDeps())
     expect(result).toMatchObject({ ok: false, status: 403 })
   })
 

@@ -96,6 +96,19 @@ describe('SettingsPage', () => {
         })
     })
 
+    it('mostra a organização e o papel do perfil autenticado', async () => {
+        useAuth.mockReturnValue({
+            isConfigured: true,
+            isAuthenticated: true,
+            loading: false,
+            user: { id: 'u1', name: 'Paulo', email: 'paulo@test.com', organizationId: 'org-1', organizationName: 'Organization B', role: 'user' },
+        })
+
+        renderSettings()
+        expect(await screen.findByText('Organização: Organization B')).toBeInTheDocument()
+        expect(screen.getByText('Usuário')).toBeInTheDocument()
+    })
+
     it('renderiza sem erros', async () => {
         renderSettings()
         await waitFor(() => {
