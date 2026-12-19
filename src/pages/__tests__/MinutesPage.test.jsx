@@ -1,8 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../hooks/useAuth', () => ({ useAuth: vi.fn() }))
+vi.mock('../../components/GenerateMinutesModal', () => ({
+    default: () => null,
+}))
 
 vi.mock('../../services/meetingMinutes', () => ({
     listMeetingMinutes: vi.fn().mockResolvedValue([]),
@@ -60,14 +64,26 @@ describe('MinutesPage', () => {
                 meeting_at: '2026-05-27T10:00:00.000Z',
                 status: 'ready',
                 attendees: ['João', 'Maria'],
-                doc_url: 'https://docs.google.com/test',
+                minutes_content: '# Ata do Conselho',
             },
         ])
 
         renderMinutes()
         await waitFor(() => {
             expect(screen.getByText('Conselho de Estaca')).toBeInTheDocument()
+            expect(screen.queryByText(/Google Drive/)).not.toBeInTheDocument()
         })
+    })
+
+    it('abre o formulário para gerar uma ata sem calendário externo', async () => {
+        const user = userEvent.setup()
+        renderMinutes()
+
+        await user.click(screen.getByRole('button', { name: 'Gerar ata' }))
+
+        expect(screen.getByRole('heading', { name: 'Dados da reunião' })).toBeInTheDocument()
+        expect(screen.getByLabelText('Título')).toBeInTheDocument()
+        expect(screen.getByLabelText('Data')).toBeInTheDocument()
     })
 
     it('exibe mensagem quando não há atas', async () => {

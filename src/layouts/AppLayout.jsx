@@ -1,9 +1,6 @@
 import { useMemo, useState } from 'react'
 import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded'
-import EventNoteRoundedIcon from '@mui/icons-material/EventNoteRounded'
 import DescriptionRoundedIcon from '@mui/icons-material/DescriptionRounded'
-import GroupsRoundedIcon from '@mui/icons-material/GroupsRounded'
-import AssignmentTurnedInRoundedIcon from '@mui/icons-material/AssignmentTurnedInRounded'
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded'
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded'
 import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded'
@@ -81,10 +78,7 @@ export default function AppLayout() {
   const menuItems = useMemo(
     () => [
       { label: 'Dashboard', path: '/dashboard', icon: DashboardRoundedIcon },
-      { label: 'Reuniões', path: '/meetings', icon: EventNoteRoundedIcon },
       { label: 'Atas', path: '/minutes', icon: DescriptionRoundedIcon },
-      { label: 'Entrevistas', path: '/interviews', icon: GroupsRoundedIcon },
-      { label: 'Tarefas', path: '/tasks', icon: AssignmentTurnedInRoundedIcon },
       { label: 'Configurações', path: '/settings', icon: SettingsRoundedIcon },
     ],
     [],

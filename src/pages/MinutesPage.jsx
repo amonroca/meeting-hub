@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
+import GenerateMinutesModal from '../components/GenerateMinutesModal'
 import { formatCalendarDate } from '../services/googleCalendar'
 import { listMeetingMinutes, listMeetingTypeOptions } from '../services/meetingMinutes'
 
@@ -33,7 +34,7 @@ function formatAttendees(attendees) {
 }
 
 export default function MinutesPage() {
-    const { isConfigured } = useAuth()
+    const { isConfigured, user } = useAuth()
     const [minutes, setMinutes] = useState([])
     const [meetingTypeOptions, setMeetingTypeOptions] = useState(defaultMeetingTypeOptions)
     const [filterType, setFilterType] = useState('')
@@ -41,6 +42,12 @@ export default function MinutesPage() {
     const [filterEndDate, setFilterEndDate] = useState('')
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
+    const [showMeetingForm, setShowMeetingForm] = useState(false)
+    const [selectedMeeting, setSelectedMeeting] = useState(null)
+    const [meetingTitle, setMeetingTitle] = useState('')
+    const [meetingType, setMeetingType] = useState('conselho_estaca')
+    const [meetingDate, setMeetingDate] = useState('')
+    const [successMessage, setSuccessMessage] = useState('')
 
     useEffect(() => {
         listMeetingTypeOptions()
@@ -87,13 +94,46 @@ export default function MinutesPage() {
         setFilterEndDate('')
     }
 
+    function handleStartGeneration(event) {
+        event.preventDefault()
+        const typeLabel = meetingTypeOptions.find((option) => option.value === meetingType)?.label || ''
+        setSelectedMeeting({
+            id: crypto.randomUUID(),
+            title: meetingTitle.trim(),
+            meetingType,
+            meetingTypeLabel: typeLabel,
+            startAt: new Date(`${meetingDate}T12:00:00`).toISOString(),
+        })
+        setShowMeetingForm(false)
+    }
+
+    function handleMinutesSuccess() {
+        setSelectedMeeting(null)
+        setMeetingTitle('')
+        setMeetingDate('')
+        setSuccessMessage('Ata gerada e salva no Meeting Hub.')
+        void loadMinutes()
+        setTimeout(() => setSuccessMessage(''), 6000)
+    }
+
     return (
         <div className="space-y-6">
-            <div className="rounded-2xl bg-gradient-to-r from-blue-700 to-blue-500 px-6 py-6 shadow-lg">
-                <h1 className="text-2xl font-bold text-white">Atas</h1>
-                <p className="mt-1 text-sm text-blue-100">
-                    Atas de reuniões geradas e salvas no Google Drive.
-                </p>
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-r from-blue-700 to-blue-500 px-6 py-6 shadow-lg">
+                <div>
+                    <h1 className="text-2xl font-bold text-white">Atas</h1>
+                    <p className="mt-1 text-sm text-blue-100">
+                        Atas geradas e armazenadas no Meeting Hub.
+                    </p>
+                </div>
+                {user?.organizationId && (
+                    <button
+                        type="button"
+                        onClick={() => setShowMeetingForm(true)}
+                        className="rounded-2xl bg-white px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-50"
+                    >
+                        Gerar ata
+                    </button>
+                )}
             </div>
 
             {!isConfigured && (
@@ -106,6 +146,69 @@ export default function MinutesPage() {
                 <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                     {error}
                 </div>
+            )}
+
+            {successMessage && (
+                <div role="status" className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                    {successMessage}
+                </div>
+            )}
+
+            {showMeetingForm && (
+                <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/60 p-4">
+                    <form onSubmit={handleStartGeneration} className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl">
+                        <h2 className="text-xl font-semibold text-slate-900">Dados da reunião</h2>
+                        <label className="block text-sm font-medium text-slate-700">
+                            Título
+                            <input
+                                required
+                                value={meetingTitle}
+                                onChange={(event) => setMeetingTitle(event.target.value)}
+                                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
+                            />
+                        </label>
+                        <label className="block text-sm font-medium text-slate-700">
+                            Tipo de reunião
+                            <select
+                                required
+                                value={meetingType}
+                                onChange={(event) => setMeetingType(event.target.value)}
+                                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2"
+                            >
+                                {meetingTypeOptions.filter((option) => option.value).map((option) => (
+                                    <option key={option.value} value={option.value}>{option.label}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="block text-sm font-medium text-slate-700">
+                            Data
+                            <input
+                                required
+                                type="date"
+                                value={meetingDate}
+                                onChange={(event) => setMeetingDate(event.target.value)}
+                                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
+                            />
+                        </label>
+                        <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => setShowMeetingForm(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700">
+                                Cancelar
+                            </button>
+                            <button type="submit" className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white">
+                                Continuar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            )}
+
+            {selectedMeeting && (
+                <GenerateMinutesModal
+                    meeting={selectedMeeting}
+                    organizationId={user.organizationId}
+                    onClose={() => setSelectedMeeting(null)}
+                    onSuccess={handleMinutesSuccess}
+                />
             )}
 
             {/* Filtros */}
@@ -199,15 +302,11 @@ export default function MinutesPage() {
                                                 Presentes: {attendees}
                                             </p>
                                         )}
-                                        {minute.drive_file_url && (
-                                            <a
-                                                href={minute.drive_file_url}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
-                                            >
-                                                Abrir no Google Drive
-                                            </a>
+                                        {minute.minutes_content && (
+                                            <details className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                                                <summary className="cursor-pointer text-sm font-semibold text-slate-700">Ver conteúdo da ata</summary>
+                                                <pre className="mt-3 whitespace-pre-wrap break-words font-sans text-sm text-slate-700">{minute.minutes_content}</pre>
+                                            </details>
                                         )}
                                     </div>
 

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 
 vi.mock('../../services/meetingMinutes', () => ({
-    generateMeetingMinutes: vi.fn().mockResolvedValue({ documentId: 'doc-1', webViewLink: 'https://docs.google.com' }),
+    generateMeetingMinutes: vi.fn().mockResolvedValue({ minutesContent: 'Ata gerada' }),
     transcribeAudio: vi.fn().mockResolvedValue({ text: 'transcrição', jobId: 'job-1' }),
 }))
 

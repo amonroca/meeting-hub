@@ -78,7 +78,7 @@ export async function listMeetingTypeOptions() {
 
 /**
  * Envia a transcrição de uma reunião para a Edge Function que gera a ata via
- * Azure OpenAI, cria o documento no Google Docs e salva no Drive.
+ * Azure OpenAI e salva o conteúdo no Meeting Hub.
  *
  * @param {object} params
  * @param {string} params.googleEventId
@@ -88,7 +88,7 @@ export async function listMeetingTypeOptions() {
  * @param {string} params.transcript
  * @param {string} params.organizationId
  * @param {string[]} [params.attendees]
- * @returns {Promise<{ documentId: string, webViewLink: string }>}
+ * @returns {Promise<{ minutesContent: string }>}
  */
 export async function generateMeetingMinutes({
   googleEventId,
@@ -158,6 +158,9 @@ export async function generateMeetingMinutes({
  * @returns {Promise<Array>}
  */
 export async function getTrelloTasks(organizationId) {
+  void organizationId
+  return []
+
   if (!supabase || !supabaseUrl || !supabaseAnonKey) {
     throw new Error('Configure o Supabase para buscar tarefas.')
   }
@@ -250,6 +253,10 @@ export async function transcribeAudio(file) {
  * @returns {Promise<Array<{ id: string, name: string }>>}
  */
 export async function getTrelloBoardLists(organizationId, cardId) {
+  void organizationId
+  void cardId
+  return []
+
   if (!supabase || !supabaseUrl || !supabaseAnonKey) {
     throw new Error('Configure o Supabase para buscar as listas do Trello.')
   }
@@ -292,6 +299,15 @@ export async function getTrelloBoardLists(organizationId, cardId) {
  * @returns {Promise<{ id, name, desc, idList, url }>}
  */
 export async function updateTrelloCard({ organizationId, cardId, minuteId, name, responsible, desc, idList }) {
+  void organizationId
+  void cardId
+  void minuteId
+  void name
+  void responsible
+  void desc
+  void idList
+  throw new Error('Trello não configurado.')
+
   if (!supabase || !supabaseUrl || !supabaseAnonKey) {
     throw new Error('Configure o Supabase para atualizar tarefas.')
   }
@@ -330,6 +346,11 @@ export async function updateTrelloCard({ organizationId, cardId, minuteId, name,
  * @param {string} minuteId
  */
 export async function deleteTrelloCard({ organizationId, cardId, minuteId }) {
+  void organizationId
+  void cardId
+  void minuteId
+  throw new Error('Trello não configurado.')
+
   if (!supabase || !supabaseUrl || !supabaseAnonKey) {
     throw new Error('Configure o Supabase para remover tarefas.')
   }

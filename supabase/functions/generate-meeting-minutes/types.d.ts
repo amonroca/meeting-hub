@@ -31,13 +31,3 @@ interface AzureOpenAIChoice {
 interface AzureOpenAIResponse {
     choices: AzureOpenAIChoice[]
 }
-
-interface GoogleDocsCreateResponse {
-    documentId: string
-    title: string
-}
-
-interface GoogleDriveFile {
-    id: string
-    webViewLink: string
-}

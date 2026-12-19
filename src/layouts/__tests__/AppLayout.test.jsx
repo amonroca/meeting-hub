@@ -41,10 +41,11 @@ describe('AppLayout', () => {
     it('renderiza os links de navegação principais', () => {
         renderLayout()
         expect(screen.getByText('Dashboard')).toBeInTheDocument()
-        expect(screen.getByText('Reuniões')).toBeInTheDocument()
         expect(screen.getByText('Atas')).toBeInTheDocument()
-        expect(screen.getByText('Tarefas')).toBeInTheDocument()
         expect(screen.getByText('Configurações')).toBeInTheDocument()
+        expect(screen.queryByText('Reuniões')).not.toBeInTheDocument()
+        expect(screen.queryByText('Entrevistas')).not.toBeInTheDocument()
+        expect(screen.queryByText('Tarefas')).not.toBeInTheDocument()
     })
 
     it('exibe o nome do usuário logado', () => {

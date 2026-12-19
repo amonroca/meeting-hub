@@ -3,6 +3,9 @@ import {
     parseCalendarDate,
     formatCalendarDate,
     isCalendarDateToday,
+    isGoogleCalendarConfigured,
+    listGoogleCalendarEvents,
+    createGoogleCalendarEvent,
 } from '../googleCalendar.js'
 
 describe('parseCalendarDate', () => {
@@ -62,6 +65,17 @@ describe('isCalendarDateToday', () => {
     it('retorna false para valor nulo', () => {
         expect(isCalendarDateToday(null)).toBe(false)
         expect(isCalendarDateToday('')).toBe(false)
+    })
+
+    describe('integração Google Calendar desativada', () => {
+        it('informa que a integração não está configurada e não lista eventos', async () => {
+            expect(isGoogleCalendarConfigured).toBe(false)
+            await expect(listGoogleCalendarEvents()).resolves.toEqual([])
+        })
+
+        it('rejeita ações sem tentar usar o serviço externo', async () => {
+            await expect(createGoogleCalendarEvent()).rejects.toThrow('Google Calendar não configurado.')
+        })
     })
 
     it('retorna true para a data de hoje', () => {

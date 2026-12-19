@@ -10,7 +10,14 @@ vi.mock('../../lib/supabase', () => ({
     supabase: null,
 }))
 
-import { listMeetingMinutes, listMeetingTypeOptions } from '../meetingMinutes.js'
+import {
+    deleteTrelloCard,
+    getTrelloBoardLists,
+    getTrelloTasks,
+    listMeetingMinutes,
+    listMeetingTypeOptions,
+    updateTrelloCard,
+} from '../meetingMinutes.js'
 
 beforeEach(() => {
     vi.clearAllMocks()
@@ -67,6 +74,18 @@ describe('listMeetingTypeOptions', () => {
         expect(result.length).toBeGreaterThan(0)
         expect(result[0]).toHaveProperty('value')
         expect(result[0]).toHaveProperty('label')
+    })
+
+    describe('integração Trello desativada', () => {
+        it('retorna listas vazias sem consultar funções externas', async () => {
+            await expect(getTrelloTasks('org-123')).resolves.toEqual([])
+            await expect(getTrelloBoardLists('org-123', 'card-1')).resolves.toEqual([])
+        })
+
+        it('rejeita alterações de card sem fazer chamadas externas', async () => {
+            await expect(updateTrelloCard({ cardId: 'card-1' })).rejects.toThrow('Trello não configurado.')
+            await expect(deleteTrelloCard({ cardId: 'card-1' })).rejects.toThrow('Trello não configurado.')
+        })
     })
 
     it('retorna dados do rpc quando disponíveis', async () => {
