@@ -157,43 +157,8 @@ export async function generateMeetingMinutes({
  * @param {string} organizationId
  * @returns {Promise<Array>}
  */
-export async function getTrelloTasks(organizationId) {
-  void organizationId
+export async function getTrelloTasks() {
   return []
-
-  if (!supabase || !supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Configure o Supabase para buscar tarefas.')
-  }
-
-  const { data: sessionData } = await supabase.auth.getSession()
-  const accessToken = sessionData?.session?.access_token
-
-  const response = await fetch(
-    `${supabaseUrl}/functions/v1/get-trello-tasks`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: JSON.stringify({ organizationId }),
-    },
-  )
-
-  let responseBody
-  try {
-    responseBody = await response.json()
-  } catch {
-    responseBody = null
-  }
-
-  if (!response.ok) {
-    const message = responseBody?.error || `Erro ${response.status}: ${response.statusText}`
-    throw new Error(message)
-  }
-
-  return responseBody?.tasks ?? []
 }
 
 /**
@@ -252,39 +217,8 @@ export async function transcribeAudio(file) {
  * @param {string} cardId
  * @returns {Promise<Array<{ id: string, name: string }>>}
  */
-export async function getTrelloBoardLists(organizationId, cardId) {
-  void organizationId
-  void cardId
+export async function getTrelloBoardLists() {
   return []
-
-  if (!supabase || !supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Configure o Supabase para buscar as listas do Trello.')
-  }
-
-  const { data: sessionData } = await supabase.auth.getSession()
-  const accessToken = sessionData?.session?.access_token
-
-  const response = await fetch(
-    `${supabaseUrl}/functions/v1/get-trello-board-lists`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: JSON.stringify({ organizationId, cardId }),
-    },
-  )
-
-  let responseBody
-  try { responseBody = await response.json() } catch { responseBody = null }
-
-  if (!response.ok) {
-    throw new Error(responseBody?.error || `Erro ${response.status}: ${response.statusText}`)
-  }
-
-  return responseBody?.lists ?? []
 }
 
 /**
@@ -298,44 +232,8 @@ export async function getTrelloBoardLists(organizationId, cardId) {
  * @param {string} [params.idList]
  * @returns {Promise<{ id, name, desc, idList, url }>}
  */
-export async function updateTrelloCard({ organizationId, cardId, minuteId, name, responsible, desc, idList }) {
-  void organizationId
-  void cardId
-  void minuteId
-  void name
-  void responsible
-  void desc
-  void idList
+export async function updateTrelloCard() {
   throw new Error('Trello não configurado.')
-
-  if (!supabase || !supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Configure o Supabase para atualizar tarefas.')
-  }
-
-  const { data: sessionData } = await supabase.auth.getSession()
-  const accessToken = sessionData?.session?.access_token
-
-  const response = await fetch(
-    `${supabaseUrl}/functions/v1/update-trello-card`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: JSON.stringify({ organizationId, cardId, minuteId, name, responsible, desc, idList }),
-    },
-  )
-
-  let responseBody
-  try { responseBody = await response.json() } catch { responseBody = null }
-
-  if (!response.ok) {
-    throw new Error(responseBody?.error || `Erro ${response.status}: ${response.statusText}`)
-  }
-
-  return responseBody
 }
 
 /**
@@ -345,40 +243,8 @@ export async function updateTrelloCard({ organizationId, cardId, minuteId, name,
  * @param {string} cardId
  * @param {string} minuteId
  */
-export async function deleteTrelloCard({ organizationId, cardId, minuteId }) {
-  void organizationId
-  void cardId
-  void minuteId
+export async function deleteTrelloCard() {
   throw new Error('Trello não configurado.')
-
-  if (!supabase || !supabaseUrl || !supabaseAnonKey) {
-    throw new Error('Configure o Supabase para remover tarefas.')
-  }
-
-  const { data: sessionData } = await supabase.auth.getSession()
-  const accessToken = sessionData?.session?.access_token
-
-  const response = await fetch(
-    `${supabaseUrl}/functions/v1/delete-trello-card`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: supabaseAnonKey,
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: JSON.stringify({ organizationId, cardId, minuteId }),
-    },
-  )
-
-  let responseBody
-  try { responseBody = await response.json() } catch { responseBody = null }
-
-  if (!response.ok) {
-    throw new Error(responseBody?.error || `Erro ${response.status}: ${response.statusText}`)
-  }
-
-  return responseBody
 }
 
 /**

@@ -54,42 +54,6 @@ function formatDateBR(dt: string): string {
     })
 }
 
-function cleanTitle(title = ''): string {
-    return title.replace(/ - Carapicuiba Brazil Stake Atividades$/i, '').trim()
-}
-
-interface MeetingType { value: string; label: string }
-
-function inferMeetingType(title = '', description = ''): MeetingType {
-    const text = `${title} ${description}`.toLowerCase()
-
-    // Conferência de ala/estaca → não é reunião de liderança
-    if (/confer[eê]ncia\s+(de\s+|da\s+)?(ala|estaca)/i.test(text))
-        return { value: 'outras', label: 'Outras Reuniões' }
-
-    if (/entrevista/i.test(text) && /presidência|presidencia|estaca/i.test(text))
-        return { value: 'entrevista_presidencia_estaca', label: 'Entrevista com a Presidência da Estaca' }
-    if (/sumo\s+conselho|high\s+council/i.test(text))
-        return { value: 'sumo_conselho_estaca', label: 'Reunião do Sumo Conselho da Estaca' }
-    if (/conselho\s+da\s+estaca|conselho\s+estaca|stake\s+council|reunião\s+de\s+conselho|reuniao\s+de\s+conselho/i.test(text))
-        return { value: 'conselho_estaca', label: 'Reunião de Conselho da Estaca' }
-    if (/coordena[cç][aã]o\s+mission[aá]ria|missionary\s+coordination/i.test(text))
-        return { value: 'coordenacao_missionaria_estaca', label: 'Reunião de Coordenação Missionária da Estaca' }
-    if (/presidência\s+da\s+estaca|presidencia\s+da\s+estaca|stake\s+presidency|reunião\s+de\s+presidência|reuniao\s+de\s+presidencia/i.test(text))
-        return { value: 'presidencia_estaca', label: 'Reunião de Presidência da Estaca' }
-
-    return { value: 'outras', label: 'Outras Reuniões' }
-}
-
-function isLeadershipMeeting(title = '', description = ''): boolean {
-    const type = inferMeetingType(title, description).value
-    return type !== 'outras' && type !== 'entrevista_presidencia_estaca'
-}
-
-function isInterview(title = '', description = ''): boolean {
-    return inferMeetingType(title, description).value === 'entrevista_presidencia_estaca'
-}
-
 Deno.serve(async (request: Request) => {
     if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
@@ -242,149 +206,18 @@ Deno.serve(async (request: Request) => {
 
             // ── /reunioes ──────────────────────────────────────────────────────
             if (text === '/reunioes') {
-                const today = new Date()
-                const in30Days = new Date(today)
-                in30Days.setDate(today.getDate() + 30)
-                const startDate = today.toISOString().slice(0, 10)
-                const endDate = in30Days.toISOString().slice(0, 10)
-
-                const calRes = await fetch(`${supabaseUrl}/functions/v1/google-calendar-events`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${supabaseServiceKey}`,
-                        'apikey': supabaseServiceKey,
-                    },
-                    body: JSON.stringify({
-                        action: 'listEvents',
-                        calendarId: 'primary',
-                        startDate,
-                        endDate,
-                        maxResults: 20,
-                    }),
-                })
-
-                if (!calRes.ok) {
-                    await sendMessage(botToken, chatId, '⚠️ Não foi possível buscar as reuniões. Tente novamente mais tarde.')
-                    return ok()
-                }
-
-                const calData = await calRes.json()
-                if (calData?.configured === false) {
-                    await sendMessage(botToken, chatId, '⚠️ O Google Calendar não está configurado. As reuniões estão indisponíveis por enquanto.')
-                    return ok()
-                }
-                let events: Array<Record<string, unknown>> = calData?.items || []
-
-                // Filtra apenas reuniões de liderança (excluindo entrevistas)
-                events = events.filter((e) => {
-                    const t = cleanTitle((e.summary as string) || '')
-                    const d = (e.description as string) || ''
-                    return isLeadershipMeeting(t, d)
-                })
-
-                // Contatos externos: restringe às reuniões onde têm confirmação
-                if (qContact) {
-                    const { data: confirmations } = await supabase
-                        .from('meeting_confirmations')
-                        .select('google_event_id')
-                        .eq('telegram_contact_id', qContact.id)
-                    const eventIds = new Set(
-                        (confirmations || []).map((c: { google_event_id: string }) => c.google_event_id),
-                    )
-                    events = events.filter((e) => eventIds.has(e.id as string))
-                }
-
-                if (events.length === 0) {
-                    await sendMessage(botToken, chatId, `📅 Olá, ${firstName}! Nenhuma reunião encontrada para os próximos 30 dias.`)
-                    return ok()
-                }
-
-                let msg = `📅 <b>Próximas reuniões</b>\n<i>Olá, ${firstName}!</i>\n\n`
-                for (const event of events.slice(0, 5)) {
-                    const title = cleanTitle((event.summary as string) || 'Reunião')
-                    const description = (event.description as string) || ''
-                    const typeLabel = inferMeetingType(title, description).label
-                    const startEvt = event.start as Record<string, string> | undefined
-                    const startDt = startEvt?.dateTime || startEvt?.date
-                    const dateStr = startDt ? formatDateBR(startDt) : '–'
-                    const location = event.location ? `\n📍 ${event.location as string}` : ''
-                    msg += `🗓 <b>${title}</b>\n<i>${typeLabel}</i>\n🕐 ${dateStr}${location}\n\n`
-                }
-                if (events.length > 5) msg += `<i>...e mais ${events.length - 5} reuniões nos próximos 30 dias.</i>`
-
-                await sendMessage(botToken, chatId, msg.trim())
+                await sendMessage(botToken, chatId, '⚠️ A consulta de reuniões está indisponível no momento.')
                 return ok()
             }
 
             // ── /entrevistas ───────────────────────────────────────────────────
             if (text === '/entrevistas') {
-                // Exclusivo para usuários internos
                 if (qContact) {
-                    await sendMessage(
-                        botToken, chatId,
-                        '🔒 O comando /entrevistas está disponível apenas para membros com conta no sistema.',
-                    )
+                    await sendMessage(botToken, chatId, '🔒 O comando /entrevistas está disponível apenas para membros com conta no sistema.')
                     return ok()
                 }
 
-                const today = new Date()
-                const in60Days = new Date(today)
-                in60Days.setDate(today.getDate() + 60)
-                const startDate = today.toISOString().slice(0, 10)
-                const endDate = in60Days.toISOString().slice(0, 10)
-
-                const calRes = await fetch(`${supabaseUrl}/functions/v1/google-calendar-events`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${supabaseServiceKey}`,
-                        'apikey': supabaseServiceKey,
-                    },
-                    body: JSON.stringify({
-                        action: 'listEvents',
-                        calendarId: 'primary',
-                        startDate,
-                        endDate,
-                        maxResults: 50,
-                    }),
-                })
-
-                if (!calRes.ok) {
-                    await sendMessage(botToken, chatId, '⚠️ Não foi possível buscar as entrevistas. Tente novamente mais tarde.')
-                    return ok()
-                }
-
-                const calData = await calRes.json()
-                if (calData?.configured === false) {
-                    await sendMessage(botToken, chatId, '⚠️ O Google Calendar não está configurado. As entrevistas estão indisponíveis por enquanto.')
-                    return ok()
-                }
-                const events: Array<Record<string, unknown>> = (
-                    (calData?.items || []) as Array<Record<string, unknown>>
-                ).filter((e) => {
-                    const t = cleanTitle((e.summary as string) || '')
-                    const d = (e.description as string) || ''
-                    return isInterview(t, d)
-                })
-
-                if (events.length === 0) {
-                    await sendMessage(botToken, chatId, `🗒 Olá, ${firstName}! Nenhuma entrevista agendada para os próximos 60 dias.`)
-                    return ok()
-                }
-
-                let msg = `🗒 <b>Próximas entrevistas</b>\n<i>Olá, ${firstName}!</i>\n\n`
-                for (const event of events.slice(0, 10)) {
-                    const title = cleanTitle((event.summary as string) || 'Entrevista')
-                    const startEvt = event.start as Record<string, string> | undefined
-                    const startDt = startEvt?.dateTime || startEvt?.date
-                    const dateStr = startDt ? formatDateBR(startDt) : '–'
-                    const location = event.location ? `\n📍 ${event.location as string}` : ''
-                    msg += `🗓 <b>${title}</b>\n🕐 ${dateStr}${location}\n\n`
-                }
-                if (events.length > 10) msg += `<i>...e mais ${events.length - 10} entrevistas agendadas.</i>`
-
-                await sendMessage(botToken, chatId, msg.trim())
+                await sendMessage(botToken, chatId, '⚠️ A consulta de entrevistas está indisponível no momento.')
                 return ok()
             }
 
@@ -435,69 +268,18 @@ Deno.serve(async (request: Request) => {
 
             // ── /tarefas ───────────────────────────────────────────────────────
             if (text === '/tarefas') {
-                // Exclusivo para usuários internos
                 if (qContact) {
                     await sendMessage(
                         botToken, chatId,
-                        '🔒 A consulta de tarefas está disponível apenas para membros com conta no sistema.\n\n<i>Se precisar verificar uma tarefa, entre em contato com o secretário.</i>',
+                        '🔒 A consulta de tarefas está disponível apenas para membros com conta no sistema. Se precisar verificar uma tarefa, entre em contato com o secretário.',
                     )
                     return ok()
                 }
 
-                // Delega para a Edge Function get-trello-tasks que usa as credenciais da aplicação
-                const tasksRes = await fetch(`${supabaseUrl}/functions/v1/get-trello-tasks`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${supabaseServiceKey}`,
-                        'apikey': supabaseServiceKey,
-                    },
-                    body: JSON.stringify({ organizationId }),
-                })
-
-                if (!tasksRes.ok) {
-                    console.error(`[/tarefas] get-trello-tasks falhou: status=${tasksRes.status}`)
-                    await sendMessage(botToken, chatId, '⚠️ Não foi possível buscar as tarefas. Tente novamente mais tarde.')
-                    return ok()
-                }
-
-                const tasksData = await tasksRes.json()
-                if (tasksData?.configured === false) {
-                    await sendMessage(botToken, chatId, '⚠️ A integração de tarefas não está configurada. A consulta de tarefas está indisponível.')
-                    return ok()
-                }
-                interface TrelloTask {
-                    name: string
-                    responsible?: string
-                    status?: string | null
-                    meetingTypeLabel?: string
-                    meetingAt?: string
-                }
-                const allTasks: TrelloTask[] = tasksData?.tasks || []
-
-                // Filtra tarefas concluídas pelo nome da lista atual no Trello
-                const donePhrases = /conclu[ií]|feito|done|arquivado/i
-                const pendingTasks = allTasks.filter((t) => !t.status || !donePhrases.test(t.status))
-
-                if (pendingTasks.length === 0) {
-                    await sendMessage(botToken, chatId, `✅ Olá, ${firstName}! Nenhuma tarefa pendente no momento.`)
-                    return ok()
-                }
-
-                let msg = `📋 <b>Tarefas pendentes</b>\n<i>Olá, ${firstName}!</i>\n\n`
-                for (const task of pendingTasks.slice(0, 10)) {
-                    const status = task.status ? `📂 ${task.status}` : '📂 –'
-                    const responsible = task.responsible ? `\n   👤 ${task.responsible}` : ''
-                    const meeting = task.meetingTypeLabel
-                        ? `\n   🗓 ${task.meetingTypeLabel}${task.meetingAt ? ' · ' + formatDateBR(task.meetingAt) : ''}`
-                        : ''
-                    msg += `• <b>${task.name}</b>\n   ${status}${responsible}${meeting}\n\n`
-                }
-                if (pendingTasks.length > 10) msg += `<i>...e mais ${pendingTasks.length - 10} tarefas pendentes.</i>`
-
-                await sendMessage(botToken, chatId, msg.trim())
+                await sendMessage(botToken, chatId, '⚠️ A consulta de tarefas está indisponível no momento.')
                 return ok()
             }
+
 
             return ok()
         }
@@ -628,7 +410,7 @@ Informe este código ao secretário da estaca para que ele possa cadastrá-lo e 
             return ok()
         }
 
-        // Botões de status de mensagens antigas do Trello.
+        // Botões de status de tarefas antigas.
         if (data.startsWith('task:')) {
             await answerCallbackQuery(botToken, callbackQueryId, '⚠️ A integração de tarefas não está configurada.')
             return ok()
