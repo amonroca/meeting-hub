@@ -21,7 +21,8 @@ curl "https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/setWebhook" \
 ## Outros segredos de autenticação
 
 - `CRON_SECRET`: exigido por `send-scheduled-reminders` no header `x-cron-secret` (ver migration `20260513_cron_secret_header.sql`).
-- Demais funções: exigem JWT de usuário ativo; a organização é sempre a de `user_profiles.organization_id`
-  (`organizationId` divergente no corpo → `403`). Chamadas internas entre funções usam a service_role key
-  (comparada ao valor do ambiente). Os comandos de reuniões, entrevistas e tarefas informam quando a integração
-  está indisponível; vínculo de contas e notificações pelo Telegram permanecem ativos.
+- Demais funções protegidas por JWT: exigem JWT de usuário ativo; a organização é sempre a de
+  `user_profiles.organization_id` (`organizationId` divergente no corpo → `403`). A `service_role` key
+  nunca é aceita como credencial de entrada. O reencaminhamento interno do webhook continua protegido
+  pelo `TELEGRAM_WEBHOOK_SECRET`, não pela chave de serviço. Os comandos de reuniões, entrevistas e tarefas
+  informam quando a integração está indisponível; vínculo de contas e notificações pelo Telegram permanecem ativos.

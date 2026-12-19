@@ -13,7 +13,6 @@ vi.mock('../../lib/supabase', () => ({
 import {
     deleteTrelloCard,
     getTrelloBoardLists,
-    getTrelloTasks,
     listMeetingMinutes,
     listMeetingTypeOptions,
     updateTrelloCard,
@@ -78,7 +77,6 @@ describe('listMeetingTypeOptions', () => {
 
     describe('integração Trello desativada', () => {
         it('retorna listas vazias sem consultar funções externas', async () => {
-            await expect(getTrelloTasks('org-123')).resolves.toEqual([])
             await expect(getTrelloBoardLists('org-123', 'card-1')).resolves.toEqual([])
         })
 

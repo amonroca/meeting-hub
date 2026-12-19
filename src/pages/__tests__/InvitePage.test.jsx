@@ -23,6 +23,7 @@ function renderPage() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  sessionStorage.clear()
   useAuth.mockReturnValue({ loading: false, isAuthenticated: true, user: { email: 'user@example.com' }, refreshProfile, logout: vi.fn() })
 })
 
@@ -30,8 +31,8 @@ describe('InvitePage', () => {
   it('preserva o convite nos links de login e cadastro para visitantes', () => {
     useAuth.mockReturnValue({ loading: false, isAuthenticated: false })
     renderPage()
-    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login?invite=token-123')
-    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/register?invite=token-123')
+    expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: 'Criar conta' })).toHaveAttribute('href', '/register')
   })
 
   it('aceita o convite, atualiza o perfil e navega', async () => {
@@ -41,6 +42,7 @@ describe('InvitePage', () => {
     await screen.findByText('Dashboard')
     expect(supabase.rpc).toHaveBeenCalledWith('accept_invite', { p_token: 'token-123' })
     expect(refreshProfile).toHaveBeenCalledOnce()
+    expect(sessionStorage.length).toBe(0)
   })
 
   it('mostra erro genérico sem expor o erro do servidor', async () => {
@@ -49,6 +51,7 @@ describe('InvitePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Convite inválido')
     expect(screen.getByRole('alert')).not.toHaveTextContent('token-123')
     expect(refreshProfile).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem('pending-organization-invite')).toBe('token-123')
   })
 
   it('repete apenas a atualização de perfil se a aceitação já foi concluída', async () => {

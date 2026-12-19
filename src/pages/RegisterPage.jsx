@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
-import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { authPath, invitePath } from '../lib/invite'
+import { useInviteToken } from '../hooks/useInviteToken'
 
 export default function RegisterPage() {
   const { register, isConfigured } = useAuth()
   const navigate = useNavigate()
-  const location = useLocation()
-  const token = new URLSearchParams(location.search).get('invite')
+  const { token, queryFallback } = useInviteToken()
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -53,7 +53,7 @@ export default function RegisterPage() {
         return
       }
 
-      navigate(authPath('/email-confirmation', token), {
+      navigate(authPath('/email-confirmation', queryFallback), {
         replace: true,
         state: {
           email: email.trim(),
@@ -159,7 +159,7 @@ export default function RegisterPage() {
 
         <p className="mt-6 text-sm text-slate-600">
           Já possui uma conta?{' '}
-          <RouterLink to={authPath('/login', token)} className="font-semibold text-blue-700 hover:text-blue-600">
+          <RouterLink to={authPath('/login', queryFallback)} className="font-semibold text-blue-700 hover:text-blue-600">
             Voltar para o login
           </RouterLink>
         </p>

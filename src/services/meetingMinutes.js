@@ -151,17 +151,6 @@ export async function generateMeetingMinutes({
 }
 
 /**
- * Busca todas as tarefas das atas, enriquecidas com o status atual no Trello
- * (nome da lista em que o card se encontra).
- *
- * @param {string} organizationId
- * @returns {Promise<Array>}
- */
-export async function getTrelloTasks() {
-  return []
-}
-
-/**
  * Envia um arquivo de áudio para a Edge Function de transcrição.
  *
  * @param {File} file  Arquivo de áudio (MP3, M4A, WAV, OGG, WEBM, FLAC). Máximo 200 MB.

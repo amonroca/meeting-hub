@@ -18,7 +18,6 @@ export interface AuthDeps {
 }
 
 export type AuthResult =
-    | { ok: true; service: true; user: null; organizationId: string | null; role: null }
     | { ok: true; service: false; user: AuthUser; organizationId: string; role: string | null }
     | { ok: false; status: 401 | 403; error: string }
 
@@ -58,9 +57,9 @@ export async function resolveAuth(
     const jwt = extractBearer(authorization)
     if (!jwt) return { ok: false, status: 401, error: 'Autenticação necessária.' }
 
-    // Credencial de serviço (chamadas internas entre funções): só a chave exata do ambiente.
+    // A chave de serviço nunca é uma credencial de entrada de uma Edge Function.
     if (deps.serviceRoleKey && safeEqual(jwt, deps.serviceRoleKey)) {
-        return { ok: true, service: true, user: null, organizationId: bodyOrganizationId ?? null, role: null }
+        return { ok: false, status: 401, error: 'Sessão inválida ou expirada.' }
     }
 
     let user: AuthUser | null = null

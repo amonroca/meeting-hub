@@ -1,5 +1,3 @@
-export const isGoogleCalendarConfigured = false
-
 const dateOnlyPattern = /^\d{4}-\d{2}-\d{2}$/
 
 export const stakePresidencyInterviewerOptions = [
@@ -52,20 +50,4 @@ export function isCalendarDateToday(value) {
   return parsed.getFullYear() === today.getFullYear()
     && parsed.getMonth() === today.getMonth()
     && parsed.getDate() === today.getDate()
-}
-
-export async function listGoogleCalendarEvents() {
-  return []
-}
-
-export async function createGoogleCalendarEvent() {
-  throw new Error('Google Calendar não configurado.')
-}
-
-export async function updateGoogleCalendarEvent() {
-  throw new Error('Google Calendar não configurado.')
-}
-
-export async function cancelGoogleCalendarEvent() {
-  throw new Error('Google Calendar não configurado.')
 }

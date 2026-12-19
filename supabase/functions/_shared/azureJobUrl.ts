@@ -30,6 +30,21 @@ export function isHttpsUrl(value: unknown): value is string {
     }
 }
 
+export async function downloadAzureResult(
+    contentUrl: unknown,
+    fetcher: typeof fetch = fetch,
+): Promise<Response | null> {
+    if (!isHttpsUrl(contentUrl)) return null
+
+    // O endpoint real não está configurado no repositório; exigir HTTPS e bloquear redirects
+    // evita assumir uma allowlist de hosts incompatível com a região/recurso Azure usado.
+    try {
+        return await fetcher(contentUrl, { redirect: 'error' })
+    } catch {
+        return null
+    }
+}
+
 export function buildAzureJobUrls(jobId: unknown, endpoint: unknown): AzureJobUrls {
     if (!isValidAzureJobId(jobId)) {
         throw new Error('Invalid Azure Speech job ID.')

@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   buildAzureJobUrls,
+  downloadAzureResult,
   isHttpsUrl,
   isSafeStoragePath,
   isValidAzureJobId,
@@ -75,5 +76,27 @@ describe('isHttpsUrl', () => {
     'not a URL',
   ])('rejects non-HTTPS or malformed URL %s', (url) => {
     expect(isHttpsUrl(url)).toBe(false)
+  })
+})
+
+describe('downloadAzureResult', () => {
+  it('desativa redirects ao baixar um resultado HTTPS', async () => {
+    const fetcher = vi.fn(async () => new Response('{}'))
+
+    const response = await downloadAzureResult('https://results.example.com/transcript.json', fetcher)
+
+    expect(response).toBeInstanceOf(Response)
+    expect(fetcher).toHaveBeenCalledWith(
+      'https://results.example.com/transcript.json',
+      { redirect: 'error' },
+    )
+  })
+
+  it('retorna null para URL inválida ou falha de rede sem propagar detalhes', async () => {
+    const fetcher = vi.fn(async () => { throw new Error('redirect to private host') })
+
+    expect(await downloadAzureResult('http://results.example.com/transcript.json', fetcher)).toBeNull()
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(await downloadAzureResult('https://results.example.com/transcript.json', fetcher)).toBeNull()
   })
 })

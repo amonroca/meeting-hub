@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { authPath } from '../lib/invite'
+import { authPath, clearInviteToken } from '../lib/invite'
+import { useInviteToken } from '../hooks/useInviteToken'
 import { supabase } from '../lib/supabase'
 
 export default function InvitePage() {
   const { token } = useParams()
+  const { queryFallback } = useInviteToken(token)
   const { isAuthenticated, loading, user, logout, refreshProfile } = useAuth()
   const navigate = useNavigate()
   const [submitting, setSubmitting] = useState(false)
@@ -32,6 +34,7 @@ export default function InvitePage() {
         }
         inviteAccepted = true
         setAcceptedToken(token)
+        clearInviteToken(token)
       }
 
       const profile = await refreshProfile()
@@ -63,8 +66,8 @@ export default function InvitePage() {
           <>
             <p className="mt-4 text-slate-600">Entre ou crie uma conta com o e-mail que recebeu o convite.</p>
             <div className="mt-6 flex gap-4">
-              <Link className="font-semibold text-blue-700" to={authPath('/login', token)}>Entrar</Link>
-              <Link className="font-semibold text-blue-700" to={authPath('/register', token)}>Criar conta</Link>
+              <Link className="font-semibold text-blue-700" to={authPath('/login', queryFallback)}>Entrar</Link>
+              <Link className="font-semibold text-blue-700" to={authPath('/register', queryFallback)}>Criar conta</Link>
             </div>
           </>
         ) : (
