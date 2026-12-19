@@ -60,22 +60,6 @@ revoke execute on function public.current_user_role() from public, anon;
 grant execute on function public.current_organization_id() to authenticated;
 grant execute on function public.current_user_role() to authenticated;
 
-drop policy if exists "minutes_select_same_org" on public.meeting_minutes;
-create policy "minutes_select_same_org"
-    on public.meeting_minutes for select to authenticated
-    using (organization_id = public.current_organization_id());
-
-drop policy if exists "minutes_insert_same_org" on public.meeting_minutes;
-create policy "minutes_insert_same_org"
-    on public.meeting_minutes for insert to authenticated
-    with check (organization_id = public.current_organization_id());
-
-drop policy if exists "minutes_update_same_org" on public.meeting_minutes;
-create policy "minutes_update_same_org"
-    on public.meeting_minutes for update to authenticated
-    using (organization_id = public.current_organization_id())
-    with check (organization_id = public.current_organization_id());
-
 create or replace function public.get_invite_details(p_token text)
 returns jsonb
 language plpgsql

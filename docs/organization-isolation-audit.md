@@ -3,7 +3,7 @@
 ## Inventário do código
 
 - `user_profiles.organization_id` é a fonte de organização para autorização. A migration do fluxo de convites cria perfis novos sem organização; `current_organization_id()` e as Edge Functions recusam perfis inativos ou sem organização.
-- As políticas de `meeting_minutes` limitam leitura, inserção e alteração à organização ativa. A view `meeting_minutes_list` usa `security_invoker`, portanto respeita RLS da tabela base.
+- As políticas existentes de `meeting_minutes` limitam leitura, inserção e alteração à organização ativa. A migration não altera permissões entre membros da mesma organização (escopo da #29). A view `meeting_minutes_list` usa `security_invoker`, portanto respeita RLS da tabela base.
 - `generate-meeting-minutes` autentica antes de persistir, compara eventual `organizationId` do corpo com o perfil, limita gravação e prompt à organização do perfil e registra o usuário em `generated_by`.
 - O preview do convite retorna somente nome da organização e papel após validar o token. O nome é consultado pela interface a partir da organização associada ao próprio perfil, sob RLS.
 - `telegram_link_codes` agora exige service role. A criação de contato usa uma RPC atômica que confirma administrador ativo da organização, consome o código uma única vez e retorna somente o contato criado; leitura de contatos também exige perfil ativo.
