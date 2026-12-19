@@ -9,9 +9,7 @@
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "supabase:function:serve": "npx supabase functions serve google-calendar-events",
-    "supabase:function:deploy": "npx supabase functions deploy google-calendar-events"
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

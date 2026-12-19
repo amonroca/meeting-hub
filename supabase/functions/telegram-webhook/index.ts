@@ -54,42 +54,6 @@ function formatDateBR(dt: string): string {
     })
 }
 
-function cleanTitle(title = ''): string {
-    return title.replace(/ - Carapicuiba Brazil Stake Atividades$/i, '').trim()
-}
-
-interface MeetingType { value: string; label: string }
-
-function inferMeetingType(title = '', description = ''): MeetingType {
-    const text = `${title} ${description}`.toLowerCase()
-
-    // Conferência de ala/estaca → não é reunião de liderança
-    if (/confer[eê]ncia\s+(de\s+|da\s+)?(ala|estaca)/i.test(text))
-        return { value: 'outras', label: 'Outras Reuniões' }
-
-    if (/entrevista/i.test(text) && /presidência|presidencia|estaca/i.test(text))
-        return { value: 'entrevista_presidencia_estaca', label: 'Entrevista com a Presidência da Estaca' }
-    if (/sumo\s+conselho|high\s+council/i.test(text))
-        return { value: 'sumo_conselho_estaca', label: 'Reunião do Sumo Conselho da Estaca' }
-    if (/conselho\s+da\s+estaca|conselho\s+estaca|stake\s+council|reunião\s+de\s+conselho|reuniao\s+de\s+conselho/i.test(text))
-        return { value: 'conselho_estaca', label: 'Reunião de Conselho da Estaca' }
-    if (/coordena[cç][aã]o\s+mission[aá]ria|missionary\s+coordination/i.test(text))
-        return { value: 'coordenacao_missionaria_estaca', label: 'Reunião de Coordenação Missionária da Estaca' }
-    if (/presidência\s+da\s+estaca|presidencia\s+da\s+estaca|stake\s+presidency|reunião\s+de\s+presidência|reuniao\s+de\s+presidencia/i.test(text))
-        return { value: 'presidencia_estaca', label: 'Reunião de Presidência da Estaca' }
-
-    return { value: 'outras', label: 'Outras Reuniões' }
-}
-
-function isLeadershipMeeting(title = '', description = ''): boolean {
-    const type = inferMeetingType(title, description).value
-    return type !== 'outras' && type !== 'entrevista_presidencia_estaca'
-}
-
-function isInterview(title = '', description = ''): boolean {
-    return inferMeetingType(title, description).value === 'entrevista_presidencia_estaca'
-}
-
 Deno.serve(async (request: Request) => {
     if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
 
@@ -180,38 +144,7 @@ Deno.serve(async (request: Request) => {
                     .delete()
                     .eq('id', commentReq.id)
 
-                const { data: orgSettings } = await supabase
-                    .from('organization_secrets')
-                    .select('trello_api_key, trello_token')
-                    .eq('organization_id', commentReq.organization_id)
-                    .maybeSingle()
-
-                const trelloApiKey = (orgSettings as Record<string, string> | null)?.trello_api_key
-                const trelloToken = (orgSettings as Record<string, string> | null)?.trello_token
-
-                if (trelloApiKey && trelloToken) {
-                    const commentUrl = new URL(`https://api.trello.com/1/cards/${commentReq.card_id}/actions/comments`)
-                    commentUrl.searchParams.set('key', trelloApiKey)
-                    commentUrl.searchParams.set('token', trelloToken)
-                    let commentRes: Response | null = null
-                    try {
-                        commentRes = await fetch(commentUrl.toString(), {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ text }),
-                        })
-                    } catch { }
-                    if (commentRes?.ok) {
-                        await sendMessage(
-                            botToken, chatId,
-                            `✅ <b>Comentário adicionado!</b>\n\n💬 <i>${text}</i>\n\n📋 <b>${commentReq.card_name || 'Tarefa'}</b>`,
-                        )
-                    } else {
-                        await sendMessage(botToken, chatId, '⚠️ Não foi possível adicionar o comentário no Trello. Tente novamente.')
-                    }
-                } else {
-                    await sendMessage(botToken, chatId, '⚠️ Integração com o Trello não está configurada.')
-                }
+                await sendMessage(botToken, chatId, '⚠️ A integração de tarefas não está configurada. O comentário não foi enviado.')
                 return ok()
             }
         }
@@ -273,141 +206,18 @@ Deno.serve(async (request: Request) => {
 
             // ── /reunioes ──────────────────────────────────────────────────────
             if (text === '/reunioes') {
-                const today = new Date()
-                const in30Days = new Date(today)
-                in30Days.setDate(today.getDate() + 30)
-                const startDate = today.toISOString().slice(0, 10)
-                const endDate = in30Days.toISOString().slice(0, 10)
-
-                const calRes = await fetch(`${supabaseUrl}/functions/v1/google-calendar-events`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${supabaseServiceKey}`,
-                        'apikey': supabaseServiceKey,
-                    },
-                    body: JSON.stringify({
-                        action: 'listEvents',
-                        calendarId: 'primary',
-                        startDate,
-                        endDate,
-                        maxResults: 20,
-                    }),
-                })
-
-                if (!calRes.ok) {
-                    await sendMessage(botToken, chatId, '⚠️ Não foi possível buscar as reuniões. Tente novamente mais tarde.')
-                    return ok()
-                }
-
-                const calData = await calRes.json()
-                let events: Array<Record<string, unknown>> = calData?.items || []
-
-                // Filtra apenas reuniões de liderança (excluindo entrevistas)
-                events = events.filter((e) => {
-                    const t = cleanTitle((e.summary as string) || '')
-                    const d = (e.description as string) || ''
-                    return isLeadershipMeeting(t, d)
-                })
-
-                // Contatos externos: restringe às reuniões onde têm confirmação
-                if (qContact) {
-                    const { data: confirmations } = await supabase
-                        .from('meeting_confirmations')
-                        .select('google_event_id')
-                        .eq('telegram_contact_id', qContact.id)
-                    const eventIds = new Set(
-                        (confirmations || []).map((c: { google_event_id: string }) => c.google_event_id),
-                    )
-                    events = events.filter((e) => eventIds.has(e.id as string))
-                }
-
-                if (events.length === 0) {
-                    await sendMessage(botToken, chatId, `📅 Olá, ${firstName}! Nenhuma reunião encontrada para os próximos 30 dias.`)
-                    return ok()
-                }
-
-                let msg = `📅 <b>Próximas reuniões</b>\n<i>Olá, ${firstName}!</i>\n\n`
-                for (const event of events.slice(0, 5)) {
-                    const title = cleanTitle((event.summary as string) || 'Reunião')
-                    const description = (event.description as string) || ''
-                    const typeLabel = inferMeetingType(title, description).label
-                    const startEvt = event.start as Record<string, string> | undefined
-                    const startDt = startEvt?.dateTime || startEvt?.date
-                    const dateStr = startDt ? formatDateBR(startDt) : '–'
-                    const location = event.location ? `\n📍 ${event.location as string}` : ''
-                    msg += `🗓 <b>${title}</b>\n<i>${typeLabel}</i>\n🕐 ${dateStr}${location}\n\n`
-                }
-                if (events.length > 5) msg += `<i>...e mais ${events.length - 5} reuniões nos próximos 30 dias.</i>`
-
-                await sendMessage(botToken, chatId, msg.trim())
+                await sendMessage(botToken, chatId, '⚠️ A consulta de reuniões está indisponível no momento.')
                 return ok()
             }
 
             // ── /entrevistas ───────────────────────────────────────────────────
             if (text === '/entrevistas') {
-                // Exclusivo para usuários internos
                 if (qContact) {
-                    await sendMessage(
-                        botToken, chatId,
-                        '🔒 O comando /entrevistas está disponível apenas para membros com conta no sistema.',
-                    )
+                    await sendMessage(botToken, chatId, '🔒 O comando /entrevistas está disponível apenas para membros com conta no sistema.')
                     return ok()
                 }
 
-                const today = new Date()
-                const in60Days = new Date(today)
-                in60Days.setDate(today.getDate() + 60)
-                const startDate = today.toISOString().slice(0, 10)
-                const endDate = in60Days.toISOString().slice(0, 10)
-
-                const calRes = await fetch(`${supabaseUrl}/functions/v1/google-calendar-events`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${supabaseServiceKey}`,
-                        'apikey': supabaseServiceKey,
-                    },
-                    body: JSON.stringify({
-                        action: 'listEvents',
-                        calendarId: 'primary',
-                        startDate,
-                        endDate,
-                        maxResults: 50,
-                    }),
-                })
-
-                if (!calRes.ok) {
-                    await sendMessage(botToken, chatId, '⚠️ Não foi possível buscar as entrevistas. Tente novamente mais tarde.')
-                    return ok()
-                }
-
-                const calData = await calRes.json()
-                const events: Array<Record<string, unknown>> = (
-                    (calData?.items || []) as Array<Record<string, unknown>>
-                ).filter((e) => {
-                    const t = cleanTitle((e.summary as string) || '')
-                    const d = (e.description as string) || ''
-                    return isInterview(t, d)
-                })
-
-                if (events.length === 0) {
-                    await sendMessage(botToken, chatId, `🗒 Olá, ${firstName}! Nenhuma entrevista agendada para os próximos 60 dias.`)
-                    return ok()
-                }
-
-                let msg = `🗒 <b>Próximas entrevistas</b>\n<i>Olá, ${firstName}!</i>\n\n`
-                for (const event of events.slice(0, 10)) {
-                    const title = cleanTitle((event.summary as string) || 'Entrevista')
-                    const startEvt = event.start as Record<string, string> | undefined
-                    const startDt = startEvt?.dateTime || startEvt?.date
-                    const dateStr = startDt ? formatDateBR(startDt) : '–'
-                    const location = event.location ? `\n📍 ${event.location as string}` : ''
-                    msg += `🗓 <b>${title}</b>\n🕐 ${dateStr}${location}\n\n`
-                }
-                if (events.length > 10) msg += `<i>...e mais ${events.length - 10} entrevistas agendadas.</i>`
-
-                await sendMessage(botToken, chatId, msg.trim())
+                await sendMessage(botToken, chatId, '⚠️ A consulta de entrevistas está indisponível no momento.')
                 return ok()
             }
 
@@ -429,7 +239,7 @@ Deno.serve(async (request: Request) => {
 
                 let minutesQuery = supabase
                     .from('meeting_minutes')
-                    .select('title, meeting_at, drive_file_url, google_event_id')
+                    .select('title, meeting_at, google_event_id')
                     .eq('organization_id', organizationId)
                     .eq('generation_status', 'ready')
                     .order('meeting_at', { ascending: false })
@@ -449,10 +259,7 @@ Deno.serve(async (request: Request) => {
                 let msg = `📋 <b>Últimas atas geradas</b>\n<i>Olá, ${firstName}!</i>\n\n`
                 for (const m of minutes as Array<Record<string, unknown>>) {
                     const dateStr = m.meeting_at ? formatDateBR(m.meeting_at as string) : '–'
-                    const link = m.drive_file_url
-                        ? `\n🔗 <a href="${m.drive_file_url as string}">Abrir ata</a>`
-                        : ''
-                    msg += `📄 <b>${m.title as string}</b>\n🕐 ${dateStr}${link}\n\n`
+                    msg += `📄 <b>${m.title as string}</b>\n🕐 ${dateStr}\n\n`
                 }
 
                 await sendMessage(botToken, chatId, msg.trim())
@@ -461,65 +268,18 @@ Deno.serve(async (request: Request) => {
 
             // ── /tarefas ───────────────────────────────────────────────────────
             if (text === '/tarefas') {
-                // Exclusivo para usuários internos
                 if (qContact) {
                     await sendMessage(
                         botToken, chatId,
-                        '🔒 A consulta de tarefas está disponível apenas para membros com conta no sistema.\n\n<i>Se precisar verificar uma tarefa, entre em contato com o secretário.</i>',
+                        '🔒 A consulta de tarefas está disponível apenas para membros com conta no sistema. Se precisar verificar uma tarefa, entre em contato com o secretário.',
                     )
                     return ok()
                 }
 
-                // Delega para a Edge Function get-trello-tasks que usa as credenciais da aplicação
-                const tasksRes = await fetch(`${supabaseUrl}/functions/v1/get-trello-tasks`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${supabaseServiceKey}`,
-                        'apikey': supabaseServiceKey,
-                    },
-                    body: JSON.stringify({ organizationId }),
-                })
-
-                if (!tasksRes.ok) {
-                    console.error(`[/tarefas] get-trello-tasks falhou: status=${tasksRes.status}`)
-                    await sendMessage(botToken, chatId, '⚠️ Não foi possível buscar as tarefas. Tente novamente mais tarde.')
-                    return ok()
-                }
-
-                const tasksData = await tasksRes.json()
-                interface TrelloTask {
-                    name: string
-                    responsible?: string
-                    status?: string | null
-                    meetingTypeLabel?: string
-                    meetingAt?: string
-                }
-                const allTasks: TrelloTask[] = tasksData?.tasks || []
-
-                // Filtra tarefas concluídas pelo nome da lista atual no Trello
-                const donePhrases = /conclu[ií]|feito|done|arquivado/i
-                const pendingTasks = allTasks.filter((t) => !t.status || !donePhrases.test(t.status))
-
-                if (pendingTasks.length === 0) {
-                    await sendMessage(botToken, chatId, `✅ Olá, ${firstName}! Nenhuma tarefa pendente no momento.`)
-                    return ok()
-                }
-
-                let msg = `📋 <b>Tarefas pendentes</b>\n<i>Olá, ${firstName}!</i>\n\n`
-                for (const task of pendingTasks.slice(0, 10)) {
-                    const status = task.status ? `📂 ${task.status}` : '📂 –'
-                    const responsible = task.responsible ? `\n   👤 ${task.responsible}` : ''
-                    const meeting = task.meetingTypeLabel
-                        ? `\n   🗓 ${task.meetingTypeLabel}${task.meetingAt ? ' · ' + formatDateBR(task.meetingAt) : ''}`
-                        : ''
-                    msg += `• <b>${task.name}</b>\n   ${status}${responsible}${meeting}\n\n`
-                }
-                if (pendingTasks.length > 10) msg += `<i>...e mais ${pendingTasks.length - 10} tarefas pendentes.</i>`
-
-                await sendMessage(botToken, chatId, msg.trim())
+                await sendMessage(botToken, chatId, '⚠️ A consulta de tarefas está indisponível no momento.')
                 return ok()
             }
+
 
             return ok()
         }
@@ -644,152 +404,16 @@ Informe este código ao secretário da estaca para que ele possa cadastrá-lo e 
             }
         }
 
-        // Formato: comment:{cardId}  — usuário quer adicionar comentário
+        // A integração de tarefas está desativada.
         if (data.startsWith('comment:')) {
-            const cardId = data.slice(8)
-
-            // Busca contexto pelo histórico de notificações
-            const { data: notif } = await supabase
-                .from('trello_card_notifications')
-                .select('minute_id, organization_id')
-                .eq('card_id', cardId)
-                .order('sent_at', { ascending: false })
-                .limit(1)
-                .maybeSingle()
-
-            if (!notif) {
-                await answerCallbackQuery(botToken, callbackQueryId, '⚠️ Tarefa não encontrada.')
-                return ok()
-            }
-
-            // Busca nome do card na ata
-            const { data: minute } = await supabase
-                .from('meeting_minutes')
-                .select('trello_cards')
-                .eq('id', (notif as Record<string, string>).minute_id)
-                .maybeSingle()
-
-            const card = (minute?.trello_cards as Array<Record<string, unknown>> | null)?.find(
-                (c) => c.id === cardId,
-            )
-            const cardName = (card?.name as string) || 'Tarefa'
-
-            // Upsert: sobrescreve pedido anterior do mesmo chat_id
-            await supabase
-                .from('telegram_comment_requests')
-                .upsert(
-                    {
-                        telegram_chat_id: chatId,
-                        card_id: cardId,
-                        card_name: cardName,
-                        organization_id: (notif as Record<string, string>).organization_id,
-                    },
-                    { onConflict: 'telegram_chat_id' },
-                )
-
-            await answerCallbackQuery(botToken, callbackQueryId, '💬 Escreva seu comentário na próxima mensagem.')
-            await sendMessage(
-                botToken, chatId,
-                `💬 <b>Adicionar comentário</b>\n\nEscreva sua mensagem para a tarefa:\n<b>${cardName}</b>\n\n<i>Envie o texto a seguir e ele será adicionado ao Trello.</i>`,
-                { force_reply: true, selective: true },
-            )
+            await answerCallbackQuery(botToken, callbackQueryId, '⚠️ A integração de tarefas não está configurada.')
             return ok()
         }
 
-        // Formato: task:{cardId}:{listId}  — atualização de status pelo responsável
+        // Botões de status de tarefas antigas.
         if (data.startsWith('task:')) {
-            const parts = data.split(':')
-            if (parts.length === 3) {
-                const [, cardId, listId] = parts
-
-                // Busca minuteId e organizationId a partir do histórico de notificações
-                const { data: notif } = await supabase
-                    .from('trello_card_notifications')
-                    .select('minute_id, organization_id')
-                    .eq('card_id', cardId)
-                    .order('sent_at', { ascending: false })
-                    .limit(1)
-                    .maybeSingle()
-
-                if (!notif) {
-                    await answerCallbackQuery(botToken, callbackQueryId, '⚠️ Tarefa não encontrada.')
-                    return ok()
-                }
-
-                const { minute_id: minuteId, organization_id: organizationId } = notif as Record<string, string>
-
-                // Busca credenciais Trello
-                const { data: orgSettings } = await supabase
-                    .from('organization_secrets')
-                    .select('trello_api_key, trello_token')
-                    .eq('organization_id', organizationId)
-                    .maybeSingle()
-
-                const trelloApiKey = (orgSettings as Record<string, string> | null)?.trello_api_key
-                const trelloToken = (orgSettings as Record<string, string> | null)?.trello_token
-
-                if (!trelloApiKey || !trelloToken) {
-                    await answerCallbackQuery(botToken, callbackQueryId, '⚠️ Integração Trello não configurada.')
-                    return ok()
-                }
-
-                // Atualiza o card no Trello
-                const trelloUrl = new URL(`https://api.trello.com/1/cards/${cardId}`)
-                trelloUrl.searchParams.set('key', trelloApiKey)
-                trelloUrl.searchParams.set('token', trelloToken)
-                let trelloRes: Response
-                try {
-                    trelloRes = await fetch(trelloUrl.toString(), {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ idList: listId }),
-                    })
-                } catch {
-                    await answerCallbackQuery(botToken, callbackQueryId, '⚠️ Erro ao atualizar no Trello.')
-                    return ok()
-                }
-
-                if (!trelloRes.ok) {
-                    await answerCallbackQuery(botToken, callbackQueryId, '⚠️ Erro ao atualizar no Trello.')
-                    return ok()
-                }
-
-                const updatedCard = await trelloRes.json()
-                const listName: string = updatedCard?.list?.name || listId
-
-                // Atualiza statusListId no banco (trello_cards da ata)
-                const { data: minute } = await supabase
-                    .from('meeting_minutes')
-                    .select('trello_cards')
-                    .eq('id', minuteId)
-                    .maybeSingle()
-
-                if (minute?.trello_cards) {
-                    const updatedCards = (minute.trello_cards as Array<Record<string, unknown>>).map((c) =>
-                        c.id === cardId ? { ...c, idList: listId } : c
-                    )
-                    await supabase
-                        .from('meeting_minutes')
-                        .update({ trello_cards: updatedCards })
-                        .eq('id', minuteId)
-                }
-
-                // Busca nome da lista para o feedback
-                let listData: { name?: string } | null = null
-                try {
-                    const listRes = await fetch(
-                        `https://api.trello.com/1/lists/${listId}?fields=name&key=${trelloApiKey}&token=${trelloToken}`,
-                    )
-                    listData = listRes.ok ? await listRes.json() : null
-                } catch { }
-                const displayName = listData?.name || 'novo status'
-
-                await answerCallbackQuery(botToken, callbackQueryId, `✅ Status atualizado para "${displayName}"!`)
-                await sendMessage(
-                    botToken, chatId,
-                    `✅ <b>Status atualizado!</b>\n\n📋 Tarefa movida para: <b>${displayName}</b>`,
-                )
-            }
+            await answerCallbackQuery(botToken, callbackQueryId, '⚠️ A integração de tarefas não está configurada.')
+            return ok()
         }
     }
 

@@ -6,13 +6,6 @@ vi.mock('../../hooks/useAuth', () => ({ useAuth: vi.fn() }))
 
 vi.mock('../../services/meetingMinutes', () => ({
     listMeetingMinutes: vi.fn().mockResolvedValue([]),
-    getTrelloTasks: vi.fn().mockResolvedValue([]),
-}))
-
-vi.mock('../../services/googleCalendar', () => ({
-    isGoogleCalendarConfigured: false,
-    listGoogleCalendarEvents: vi.fn().mockResolvedValue([]),
-    formatCalendarDate: vi.fn((v) => v || 'Sem data'),
 }))
 
 // Recharts usa SVG — mock para evitar problemas no jsdom
@@ -54,14 +47,14 @@ describe('DashboardPage', () => {
     it('renderiza os cards de estatísticas após carregar', async () => {
         renderDashboard()
         await waitFor(() => {
-            expect(screen.getByText(/reuniões esse mês/i)).toBeInTheDocument()
+            expect(screen.getByText('Atas geradas', { exact: true })).toBeInTheDocument()
         })
     })
 
-    it('exibe estatísticas de tarefas', async () => {
+    it('não exibe estatísticas de integrações desativadas', async () => {
         renderDashboard()
         await waitFor(() => {
-            expect(screen.getByText(/tarefas abertas/i)).toBeInTheDocument()
+            expect(screen.queryByText(/Trello|Google Calendar|tarefas abertas/i)).not.toBeInTheDocument()
         })
     })
 

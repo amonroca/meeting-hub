@@ -358,7 +358,7 @@ export default function GenerateMinutesModal({ meeting, organizationId, onClose,
                         <SectionHeader
                             number="4"
                             title="Gerar ata"
-                            subtitle="A ata será criada no Google Drive da organização"
+                            subtitle="A ata será salva no Meeting Hub."
                         />
 
                         {genError && (

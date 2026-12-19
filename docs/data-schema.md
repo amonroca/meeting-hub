@@ -1,22 +1,13 @@
 # Data schema do projeto
 
-## O que ficará no Supabase
+## Dados armazenados no Supabase
 
-O Supabase será responsável por armazenar apenas os dados persistentes da aplicação:
+O Supabase armazena os dados persistentes da aplicação:
 
 - usuários autenticados e seus perfis
 - papéis de acesso, com administrador e usuário comum
-- configuração das integrações
-- metadados das atas geradas
-- status de sincronização das integrações
-
-## O que não precisa ficar no Supabase
-
-Esses dados podem ser consumidos sob demanda pelas integrações:
-
-- reuniões vindas do Google Calendar
-- tarefas vindas do Trello
-- arquivos completos das atas, que ficarão no Google Drive
+- preferências do prompt de geração de atas
+- conteúdo e metadados das atas geradas
 
 ## Tabelas criadas
 
@@ -46,19 +37,16 @@ Campos principais:
 
 ### organization_settings
 
-Guarda os identificadores e preferências necessários para as integrações.
+Guarda as preferências da organização que continuam em uso.
 
 Campos principais:
 
-- default_calendar_id
-- trello_board_id
-- drive_root_folder_id
-- type_folder_map
+- minutes_prompt
 - allowed_email_domains
 
 ### integration_connections
 
-Registra o estado das integrações externas.
+Mantém uma estrutura genérica para conexões próprias futuras. As conexões com Trello e Google foram removidas.
 
 Campos principais:
 
@@ -72,16 +60,15 @@ Campos principais:
 
 ### meeting_minutes
 
-Armazena somente os metadados das atas geradas.
+Armazena o conteúdo e os metadados das atas geradas no Meeting Hub.
 
 Campos principais:
 
-- google_event_id
+- google_event_id (identificador legado, também usado para geração manual)
 - title
 - meeting_type
 - meeting_at
-- drive_file_id
-- drive_file_url
+- minutes_content
 - summary
 - attendees
 - generation_status
@@ -93,11 +80,8 @@ Além da tabela de usuários, existem três pontos importantes para o sistema fu
 1. organização ou estaca
    - para separar dados por unidade e controlar permissões
 
-2. configurações das integrações
-   - para salvar calendar id, board id do Trello e pasta do Google Drive por tipo de reunião
-
-3. metadados das atas
-   - como o arquivo fica no Google Drive, o Supabase precisa guardar o vínculo com o evento do Google Calendar e os filtros da listagem
+2. conteúdo das atas
+   - o conteúdo gerado é armazenado com os metadados para continuar acessível sem armazenamento externo
 
 ## Filtros suportados
 
@@ -118,4 +102,4 @@ Tipos cadastrados:
 
 O schema completo está em:
 
-- supabase/migrations/20260418_initial_schema.sql
+- supabase/migrations
