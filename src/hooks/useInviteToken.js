@@ -7,12 +7,18 @@ export function useInviteToken(pathToken) {
   const navigate = useNavigate()
   const queryToken = new URLSearchParams(location.search).get('invite')
   const [storedToken, setStoredToken] = useState(readInviteToken)
+  const [fallbackToken, setFallbackToken] = useState(null)
   const token = pathToken || queryToken || storedToken
 
   useEffect(() => {
     const incomingToken = pathToken || queryToken
-    if (!incomingToken || !saveInviteToken(incomingToken)) return
+    if (!incomingToken) return
+    if (!saveInviteToken(incomingToken)) {
+      setFallbackToken(incomingToken)
+      return
+    }
 
+    setFallbackToken(null)
     setStoredToken(incomingToken)
     if (queryToken) {
       const params = new URLSearchParams(location.search)
@@ -26,5 +32,5 @@ export function useInviteToken(pathToken) {
     }
   }, [pathToken, queryToken, location.pathname, location.search, location.hash, location.state, navigate])
 
-  return { token, queryFallback: token && token !== storedToken ? token : null }
+  return { token, queryFallback: fallbackToken || (token && token !== storedToken ? token : null) }
 }

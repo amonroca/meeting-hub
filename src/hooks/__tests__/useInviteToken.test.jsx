@@ -45,7 +45,7 @@ describe('convite na sessão', () => {
   })
 
   it('mantém a query para navegação se o armazenamento falhar', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado') })
+    vi.spyOn(window, 'sessionStorage', 'get').mockImplementation(() => { throw new Error('bloqueado') })
     openPage('/login?invite=novo&other=1')
     expect(current()).toMatchObject({
       token: 'novo', queryFallback: 'novo', search: '?invite=novo&other=1',

@@ -200,43 +200,6 @@ export async function transcribeAudio(file) {
 }
 
 /**
- * Busca todas as listas abertas do board Trello ao qual um card pertence.
- *
- * @param {string} organizationId
- * @param {string} cardId
- * @returns {Promise<Array<{ id: string, name: string }>>}
- */
-export async function getTrelloBoardLists() {
-  return []
-}
-
-/**
- * Atualiza um card do Trello (título, descrição e/ou lista).
- *
- * @param {object} params
- * @param {string} params.organizationId
- * @param {string} params.cardId
- * @param {string} [params.name]
- * @param {string} [params.desc]
- * @param {string} [params.idList]
- * @returns {Promise<{ id, name, desc, idList, url }>}
- */
-export async function updateTrelloCard() {
-  throw new Error('Trello não configurado.')
-}
-
-/**
- * Remove um card do Trello e do array trello_cards da ata.
- *
- * @param {string} organizationId
- * @param {string} cardId
- * @param {string} minuteId
- */
-export async function deleteTrelloCard() {
-  throw new Error('Trello não configurado.')
-}
-
-/**
  * Retorna todos os usuários com Telegram vinculado na organização
  * (membros internos + contatos externos).
  *

@@ -30,14 +30,22 @@ export function isHttpsUrl(value: unknown): value is string {
     }
 }
 
+export function isAllowedAzureSpeechHost(hostname: unknown): hostname is string {
+    if (typeof hostname !== 'string') return false
+
+    const host = hostname.toLowerCase()
+    return host === 'api.cognitive.microsoft.com'
+        || host.endsWith('.api.cognitive.microsoft.com')
+        || host === 'cognitiveservices.azure.com'
+        || host.endsWith('.cognitiveservices.azure.com')
+}
+
 export async function downloadAzureResult(
     contentUrl: unknown,
     fetcher: typeof fetch = fetch,
 ): Promise<Response | null> {
     if (!isHttpsUrl(contentUrl)) return null
 
-    // O endpoint real não está configurado no repositório; exigir HTTPS e bloquear redirects
-    // evita assumir uma allowlist de hosts incompatível com a região/recurso Azure usado.
     try {
         return await fetcher(contentUrl, { redirect: 'error' })
     } catch {
@@ -68,6 +76,7 @@ export function buildAzureJobUrls(jobId: unknown, endpoint: unknown): AzureJobUr
         || endpointUrl.search
         || endpointUrl.hash
         || endpointUrl.pathname !== '/'
+        || !isAllowedAzureSpeechHost(endpointUrl.hostname)
     ) {
         throw new Error('Invalid Azure Speech endpoint.')
     }

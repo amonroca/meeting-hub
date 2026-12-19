@@ -51,7 +51,17 @@ describe('InvitePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Convite inválido')
     expect(screen.getByRole('alert')).not.toHaveTextContent('token-123')
     expect(refreshProfile).not.toHaveBeenCalled()
-    expect(sessionStorage.getItem('pending-organization-invite')).toBe('token-123')
+    expect(sessionStorage.getItem('pending-organization-invite')).toBeNull()
+  })
+
+  it('permite descartar um convite pendente e seguir para o dashboard', async () => {
+    sessionStorage.setItem('pending-organization-invite', 'token-123')
+    supabase.rpc.mockResolvedValue({ error: { message: 'profile unavailable' } })
+    renderPage()
+    await screen.findByRole('alert')
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar convite' }))
+    expect(sessionStorage.getItem('pending-organization-invite')).toBeNull()
+    expect(screen.getByText('Dashboard')).toBeInTheDocument()
   })
 
   it('repete apenas a atualização de perfil se a aceitação já foi concluída', async () => {

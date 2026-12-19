@@ -11,7 +11,7 @@ export function readInviteToken() {
 export function saveInviteToken(token) {
   try {
     window.sessionStorage.setItem(STORAGE_KEY, token)
-    return true
+    return window.sessionStorage.getItem(STORAGE_KEY) === token
   } catch {
     return false
   }
@@ -19,7 +19,7 @@ export function saveInviteToken(token) {
 
 export function clearInviteToken(token) {
   try {
-    if (window.sessionStorage.getItem(STORAGE_KEY) === token) {
+    if (token === undefined || window.sessionStorage.getItem(STORAGE_KEY) === token) {
       window.sessionStorage.removeItem(STORAGE_KEY)
     }
   } catch {

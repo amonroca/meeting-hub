@@ -47,8 +47,17 @@ describe('buildAzureJobUrls', () => {
     '******eastus.api.cognitive.microsoft.com',
     'https://eastus.api.cognitive.microsoft.com/path',
     'https://eastus.api.cognitive.microsoft.com?query=1',
+    'https://evilapi.cognitive.microsoft.com/',
+    'https://api.cognitive.microsoft.com.evil.example/',
+    'https://eastus.cognitiveservices.azure.com.evil.example/',
+    'https://custom.example.com/',
   ])('rejects invalid endpoint %s', (endpoint) => {
     expect(() => buildAzureJobUrls(JOB_ID, endpoint)).toThrow()
+  })
+
+  it('accepts Azure Speech hosts by hostname label suffix', () => {
+    expect(() => buildAzureJobUrls(JOB_ID, 'https://eastus.api.cognitive.microsoft.com/')).not.toThrow()
+    expect(() => buildAzureJobUrls(JOB_ID, 'https://eastus.cognitiveservices.azure.com/')).not.toThrow()
   })
 })
 

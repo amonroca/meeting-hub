@@ -41,7 +41,7 @@ npm run dev
 npm run build
 ```
 
-As integrações com Trello, Google Calendar e Google Drive estão desativadas. A geração de atas usa Azure OpenAI e salva o conteúdo no Meeting Hub; o Telegram continua disponível para vinculação e notificações.
+As integrações com Trello, Google Calendar e Google Drive estão desativadas. A geração de atas usa Azure OpenAI e salva o conteúdo no Meeting Hub; o Telegram continua disponível para vinculação e notificações. O endpoint de Azure Speech deve usar HTTPS em um host terminado em `.api.cognitive.microsoft.com` ou `.cognitiveservices.azure.com`; um endpoint customizado fora desses sufixos precisa da confirmação do proprietário antes da configuração.
 
 ## Login demo
 
@@ -55,9 +55,7 @@ Na mesma aba, o convite pendente fica no `sessionStorage` até ser aceito ou a a
 ser encerrada; a query é removida da URL após o armazenamento. Se o armazenamento
 estiver indisponível, a query é mantida para não interromper o fluxo.
 
-**Aceite de risco residual:** o link de confirmação enviado pelo Supabase conserva
-`invite` na query para funcionar também em outra aba ou navegador, onde o armazenamento
-da aba original não está disponível. O link original e a rota de aceite também contêm
-o token no caminho. URLs podem ser registradas ou compartilhadas antes da limpeza;
-devem ser tratadas como confidenciais. A limpeza não apaga registros anteriores e o
-`sessionStorage` continua acessível a scripts da mesma origem.
+O link de confirmação enviado pelo Supabase também pode preservar `invite` na query
+para funcionar em outra aba ou navegador, onde o `sessionStorage` da aba original não
+está disponível. Convites pendentes devem ser tratados como confidenciais e podem ser
+descartados pela tela de convite sem afetar convites confirmados em outras abas.
